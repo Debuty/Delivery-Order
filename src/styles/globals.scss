@@ -1,0 +1,8 @@
+@use "./variables" as *;
+@use "tailwindcss";
+
+body {
+  background: $color-bg;
+  color: $color-text;
+  font-family: Arial, Helvetica, sans-serif;
+}

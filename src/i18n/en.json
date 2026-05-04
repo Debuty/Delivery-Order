@@ -1,0 +1,11 @@
+{
+  "common": {
+    "welcome": "Welcome",
+    "switchToEnglish": "English",
+    "switchToArabic": "Arabic"
+  },
+  "home": {
+    "title": "Delivery Order Platform",
+    "subtitle": "Start from login, register, merchant, or courier dashboards."
+  }
+}
