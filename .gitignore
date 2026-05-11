@@ -32,6 +32,15 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# local auth user store (dev — replace with SQL Server in production)
+/data/
+
+# local AI/assistant guidance (private working notes)
+/AGENTS.md
+/CLAUDE.md
+/docs/engineering-conventions.md
 
 # vercel
 .vercel

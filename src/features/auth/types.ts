@@ -1,5 +1,9 @@
+export type UserType = "merchant" | "driver" | "both";
+
 export type AuthUser = {
   id: string;
-  email: string;
-  role: "merchant" | "courier";
+  fullName: string;
+  phoneNumber: string;
+  email: string | null;
+  userType: UserType;
 };

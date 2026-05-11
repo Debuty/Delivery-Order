@@ -5,7 +5,7 @@ import { persistActions, persistStore, rtkQueryMiddleware } from "./middleware";
 import { rootReducer } from "./rootReducer";
 
 const persistConfig = {
-  key: "delivery-order",
+  key: "delivery-order-v2",
   storage,
   whitelist: ["auth"],
 };
