@@ -9,11 +9,11 @@ import {
 } from "redux-persist";
 import type { Middleware } from "@reduxjs/toolkit";
 import { authApi } from "@/features/auth/api/authApi";
-import { ordersApi } from "@/features/orders/api/ordersApi";
+import { marketplaceApi } from "@/features/marketplace/api/marketplaceApi";
 
 export const rtkQueryMiddleware: Middleware[] = [
   authApi.middleware,
-  ordersApi.middleware,
+  marketplaceApi.middleware,
 ];
 
 export const persistActions = [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER];

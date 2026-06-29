@@ -2,6 +2,7 @@ import "server-only";
 import sql from "mssql";
 import { getDb } from "@/lib/db";
 import type { StoredUser } from "@/server/auth/types";
+import { UserType } from "@/features/auth/types";
 
 function normalizePhone(phone: string): string {
   return phone.replace(/\s+/g, "").trim();
@@ -67,8 +68,7 @@ export async function findUserByPhone(
   const pool = await getDb().sqlServer.getPool();
   const result = await pool
     .request()
-    .input("phoneNumber", sql.NVarChar(20), key)
-    .query(`SELECT TOP (1)
+    .input("phoneNumber", sql.NVarChar(20), key).query(`SELECT TOP (1)
               u.UserID, u.FullName, u.PhoneNumber, u.Email, u.UserType, u.CreatedDate, c.PasswordHash
             FROM dbo.Users u
             INNER JOIN dbo.UserCredentials c ON c.UserID = u.UserID
@@ -127,6 +127,7 @@ export async function insertUser(user: StoredUser): Promise<StoredUser> {
 
     const inserted = insertUserResult.recordset[0] as {
       UserID: number;
+      userType: UserType;
       CreatedDate: Date | string;
     };
 
@@ -135,6 +136,17 @@ export async function insertUser(user: StoredUser): Promise<StoredUser> {
       .input("passwordHash", sql.NVarChar(200), user.passwordHash)
       .query(`INSERT INTO dbo.UserCredentials (UserID, PasswordHash)
               VALUES (@userId, @passwordHash)`);
+
+    // if (user.userType === "merchant") {
+    //   await new sql.Request(tx).input("userId", sql.Int, inserted.UserID)
+
+    //     .query(`INSERT INTO dbo.MerchantProfiles (UserID)
+    //         VALUES (@userId)`);
+    // } else if (user.userType === "driver") {
+    //   await new sql.Request(tx).input("userId", sql.Int, inserted.UserID)
+    //     .query(`INSERT INTO dbo.DriverProfiles (UserID)
+    //         VALUES (@userId)`);
+    // }
 
     await tx.commit();
 

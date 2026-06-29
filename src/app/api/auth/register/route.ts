@@ -19,6 +19,7 @@ import { validationErrorResponse } from "@/server/http/validationError";
 
 export async function POST(request: Request) {
   let body: unknown;
+
   try {
     body = await request.json();
   } catch {

@@ -1,3 +1,5 @@
+import { LoginForm } from "@/features/auth/components/LoginForm";
+
 export default function LoginPage() {
-  return <h1 className="p-6 text-2xl font-semibold">Login</h1>;
+  return <LoginForm />;
 }

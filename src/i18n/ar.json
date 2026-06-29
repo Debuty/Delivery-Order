@@ -7,5 +7,104 @@
   "home": {
     "title": "منصة إدارة التوصيل",
     "subtitle": "ابدأ من تسجيل الدخول أو التسجيل أو لوحات التاجر والمندوب."
+  },
+  "auth": {
+    "login": {
+      "title": "تسجيل الدخول",
+      "subtitle": "تجربة — استخدم الهاتف أو البريد المسجّل.",
+      "phoneTab": "هاتف",
+      "emailTab": "بريد",
+      "noAccount": "ليس لديك حساب؟"
+    },
+    "register": {
+      "title": "إنشاء حساب",
+      "subtitle": "تجربة — ينشئ مستخدماً في قاعدة البيانات.",
+      "hasAccount": "لديك حساب بالفعل؟"
+    },
+    "fields": {
+      "fullName": "الاسم الكامل",
+      "phoneNumber": "رقم الهاتف",
+      "email": "البريد الإلكتروني",
+      "emailOptional": "البريد (اختياري)",
+      "password": "كلمة المرور",
+      "accountType": "نوع الحساب"
+    },
+    "userType": {
+      "merchant": "تاجر",
+      "driver": "مندوب",
+      "both": "تاجر ومندوب"
+    },
+    "actions": {
+      "signIn": "دخول",
+      "signingIn": "جاري الدخول…",
+      "createAccount": "إنشاء حساب",
+      "creatingAccount": "جاري الإنشاء…"
+    }
+  },
+  "marketplace": {
+    "nav": {
+      "merchant": "التاجر",
+      "courier": "المندوب"
+    },
+    "actions": {
+      "logout": "خروج",
+      "saving": "جاري الحفظ…"
+    },
+    "loading": "جاري التحميل…",
+    "empty": "لا يوجد شيء بعد.",
+    "filters": {
+      "all": "الكل"
+    },
+    "stats": {
+      "total": "إجمالي الطلبات",
+      "pendingArrival": "بانتظار الوصول",
+      "inTransit": "قيد التوصيل"
+    },
+    "fields": {
+      "pickupLat": "خط عرض الاستلام",
+      "pickupLng": "خط طول الاستلام",
+      "deliveryLat": "خط عرض التسليم",
+      "deliveryLng": "خط طول التسليم",
+      "pickupAddress": "عنوان الاستلام",
+      "deliveryAddress": "عنوان التسليم",
+      "price": "السعر المعروض",
+      "description": "الوصف",
+      "instructions": "تعليمات خاصة",
+      "bidNotes": "ملاحظات العرض (اختياري)"
+    },
+    "merchant": {
+      "title": "لوحة التاجر",
+      "subtitle": "إنشاء الطلبات ومراجعة العروض وقبول المندوبين.",
+      "createOrder": "طلب جديد",
+      "submitOrder": "إنشاء الطلب",
+      "orders": "طلباتك",
+      "bids": "العروض الواردة",
+      "bidCount": "{{count}} عرض",
+      "bidLine": "طلب #{{orderId}} — {{driver}} · {{price}}",
+      "accept": "قبول",
+      "orderCreated": "تم إنشاء الطلب.",
+      "bidAccepted": "تم قبول العرض وتعيين المندوب."
+    },
+    "courier": {
+      "title": "لوحة المندوب",
+      "subtitle": "قدّم عروضاً على الطلبات وحدّث حالة التوصيل.",
+      "availableOrders": "الطلبات المتاحة",
+      "myBids": "عروضي",
+      "placeBid": "تقديم عرض",
+      "alreadyBid": "تم إرسال العرض",
+      "bidPlaced": "تم تقديم العرض.",
+      "statusUpdated": "تم تحديث الحالة.",
+      "bidLine": "طلب #{{orderId}} · {{price}}",
+      "notesPlaceholder": "ملاحظة اختيارية للتاجر",
+      "orderDetail": "طلب #{{id}}",
+      "assignment": "التعيين:",
+      "delivered": "اكتمل التوصيل.",
+      "waitingAssignment": "بانتظار سجل التعيين…",
+      "actions": {
+        "picked_up": "تم الاستلام",
+        "in_transit": "في الطريق",
+        "delivered": "تم التسليم"
+      }
+    }
   }
 }

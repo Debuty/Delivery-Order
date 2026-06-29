@@ -7,5 +7,104 @@
   "home": {
     "title": "Delivery Order Platform",
     "subtitle": "Start from login, register, merchant, or courier dashboards."
+  },
+  "auth": {
+    "login": {
+      "title": "Sign in",
+      "subtitle": "Demo login — use your registered phone or email.",
+      "phoneTab": "Phone",
+      "emailTab": "Email",
+      "noAccount": "No account yet?"
+    },
+    "register": {
+      "title": "Create account",
+      "subtitle": "Demo signup — creates a user in SQL Server.",
+      "hasAccount": "Already have an account?"
+    },
+    "fields": {
+      "fullName": "Full name",
+      "phoneNumber": "Phone number",
+      "email": "Email",
+      "emailOptional": "Email (optional)",
+      "password": "Password",
+      "accountType": "Account type"
+    },
+    "userType": {
+      "merchant": "Merchant",
+      "driver": "Courier (driver)",
+      "both": "Merchant & courier"
+    },
+    "actions": {
+      "signIn": "Sign in",
+      "signingIn": "Signing in…",
+      "createAccount": "Create account",
+      "creatingAccount": "Creating account…"
+    }
+  },
+  "marketplace": {
+    "nav": {
+      "merchant": "Merchant",
+      "courier": "Courier"
+    },
+    "actions": {
+      "logout": "Log out",
+      "saving": "Saving…"
+    },
+    "loading": "Loading…",
+    "empty": "Nothing here yet.",
+    "filters": {
+      "all": "All"
+    },
+    "stats": {
+      "total": "Total orders",
+      "pendingArrival": "Pending arrival",
+      "inTransit": "In transit"
+    },
+    "fields": {
+      "pickupLat": "Pickup latitude",
+      "pickupLng": "Pickup longitude",
+      "deliveryLat": "Delivery latitude",
+      "deliveryLng": "Delivery longitude",
+      "pickupAddress": "Pickup address",
+      "deliveryAddress": "Delivery address",
+      "price": "Offered price",
+      "description": "Description",
+      "instructions": "Special instructions",
+      "bidNotes": "Bid notes (optional)"
+    },
+    "merchant": {
+      "title": "Merchant dashboard",
+      "subtitle": "Create orders, review bids, and accept couriers.",
+      "createOrder": "New order",
+      "submitOrder": "Create order",
+      "orders": "Your orders",
+      "bids": "Incoming bids",
+      "bidCount": "{{count}} bid(s)",
+      "bidLine": "Order #{{orderId}} — {{driver}} · {{price}}",
+      "accept": "Accept",
+      "orderCreated": "Order created.",
+      "bidAccepted": "Bid accepted. Courier assigned."
+    },
+    "courier": {
+      "title": "Courier dashboard",
+      "subtitle": "Bid on orders and update delivery status.",
+      "availableOrders": "Available orders",
+      "myBids": "My bids",
+      "placeBid": "Place bid",
+      "alreadyBid": "Bid sent",
+      "bidPlaced": "Bid placed.",
+      "statusUpdated": "Status updated.",
+      "bidLine": "Order #{{orderId}} · {{price}}",
+      "notesPlaceholder": "Optional note for merchant",
+      "orderDetail": "Order #{{id}}",
+      "assignment": "Assignment:",
+      "delivered": "Delivery completed.",
+      "waitingAssignment": "Waiting for assignment record…",
+      "actions": {
+        "picked_up": "Mark picked up",
+        "in_transit": "Mark in transit",
+        "delivered": "Mark delivered"
+      }
+    }
   }
 }

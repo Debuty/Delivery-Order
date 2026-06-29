@@ -1,0 +1,409 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-delivery-order-api",
+    "name": "Delivery Order API",
+    "description": "Backend API collection for the delivery marketplace (Next.js route handlers + SQL Server).\n\n## Prerequisites\n1. Run `docs/database/delivery-marketplace-schema.sql` on your SQL Server database.\n2. Copy `.env.example` to `.env.local` and set `DB_*` + `JWT_SECRET`.\n3. Start the app: `npm run dev` (default `http://localhost:3000`).\n\n## Auth (cookies)\nLogin and register set an **httpOnly** cookie named `token`. Postman stores it automatically in the cookie jar for `{{baseUrl}}` — no Bearer header needed.\n\n**Important:** Only one session cookie is active at a time. Run requests in folder order: set up both users, then merchant flow, then driver flow (re-login when the collection says so).\n\n## Recommended test order\n1. **Setup** — Register Merchant → Register Driver\n2. **Merchant** — Login Merchant → Create Order → (switch) Login Driver → Place Bid → Login Merchant → List Bids → Accept Bid\n3. **Driver delivery** — Login Driver → Get Bid Detail → Assignment: picked_up → in_transit → delivered\n4. **Auth** — Me / Logout as needed",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "merchantPhone", "value": "01011111111" },
+    { "key": "merchantEmail", "value": "merchant@example.com" },
+    { "key": "driverPhone", "value": "01022222222" },
+    { "key": "driverEmail", "value": "driver@example.com" },
+    { "key": "password", "value": "Password123!" },
+    { "key": "orderId", "value": "" },
+    { "key": "offerId", "value": "" },
+    { "key": "assignmentId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Setup",
+      "item": [
+        {
+          "name": "Register Merchant",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Merchant\",\n  \"phoneNumber\": \"{{merchantPhone}}\",\n  \"email\": \"{{merchantEmail}}\",\n  \"password\": \"{{password}}\",\n  \"userType\": \"merchant\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 or 409 (already exists)', function () {",
+                  "  pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register Driver",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Test Driver\",\n  \"phoneNumber\": \"{{driverPhone}}\",\n  \"email\": \"{{driverEmail}}\",\n  \"password\": \"{{password}}\",\n  \"userType\": \"driver\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 or 409', function () {",
+                  "  pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Auth",
+      "item": [
+        {
+          "name": "Login Merchant",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"{{merchantPhone}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('User is merchant', () => pm.expect(json.user.userType).to.eql('merchant'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Driver",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"{{driverPhone}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('User is driver', () => pm.expect(json.user.userType).to.eql('driver'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current User (me)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Authenticated', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Merchant",
+      "item": [
+        {
+          "name": "Order Stats",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/merchant/orders/stats"
+          }
+        },
+        {
+          "name": "List Orders",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/merchant/orders?page=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "merchant", "orders"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "20" },
+                { "key": "status", "value": "pending", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickupLatitude\": 30.0444,\n  \"pickupLongitude\": 31.2357,\n  \"deliveryLatitude\": 30.05,\n  \"deliveryLongitude\": 31.24,\n  \"pickupAddress\": \"Cairo pickup\",\n  \"deliveryAddress\": \"Cairo delivery\",\n  \"merchantOfferedPrice\": 100,\n  \"orderDescription\": \"Postman test order\",\n  \"specialInstructions\": \"Handle with care\"\n}"
+            },
+            "url": "{{baseUrl}}/api/merchant/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.orderId) {",
+                  "  pm.collectionVariables.set('orderId', String(json.data.orderId));",
+                  "  console.log('orderId =', json.data.orderId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Bids (all for merchant)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/merchant/bids?page=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "merchant", "bids"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const bids = pm.response.json().data || [];",
+                  "  const pending = bids.find(b => b.status === 'pending');",
+                  "  if (pending) {",
+                  "    pm.collectionVariables.set('offerId', String(pending.offerId));",
+                  "    pm.collectionVariables.set('orderId', String(pending.orderId));",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept Bid",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/merchant/orders/{{orderId}}/bids/{{offerId}}/accept"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Accepted', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.assignment) {",
+                  "  pm.collectionVariables.set('assignmentId', String(json.data.assignment.assignmentId));",
+                  "  console.log('assignmentId =', json.data.assignment.assignmentId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Run **Login Merchant** first. After the driver places a bid, run **Login Merchant** again before Accept Bid."
+    },
+    {
+      "name": "4. Driver",
+      "item": [
+        {
+          "name": "List Pending Orders",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/driver/orders?page=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "driver", "orders"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const orders = pm.response.json().data || [];",
+                  "  if (orders[0]) pm.collectionVariables.set('orderId', String(orders[0].orderId));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place Bid on Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deliveryNotes\": \"On my way soon\"\n}"
+            },
+            "url": "{{baseUrl}}/api/driver/orders/{{orderId}}/bids"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Bid placed', () => pm.expect([201, 409]).to.include(pm.response.code));",
+                  "if (pm.response.code === 201) {",
+                  "  const json = pm.response.json();",
+                  "  if (json.data && json.data.offerId) {",
+                  "    pm.collectionVariables.set('offerId', String(json.data.offerId));",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "List My Bids",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/driver/bids?page=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "driver", "bids"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Bid Detail",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/driver/bids/{{offerId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const d = pm.response.json().data;",
+                  "  if (d && d.assignment) {",
+                  "    pm.collectionVariables.set('assignmentId', String(d.assignment.assignmentId));",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assignment — picked_up",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"picked_up\"\n}" },
+            "url": "{{baseUrl}}/api/driver/assignments/{{assignmentId}}/status"
+          }
+        },
+        {
+          "name": "Assignment — in_transit",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"in_transit\"\n}" },
+            "url": "{{baseUrl}}/api/driver/assignments/{{assignmentId}}/status"
+          }
+        },
+        {
+          "name": "Assignment — delivered",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"delivered\"\n}" },
+            "url": "{{baseUrl}}/api/driver/assignments/{{assignmentId}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Delivered', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Run **Login Driver** first. Place bid before merchant accepts."
+    }
+  ]
+}
