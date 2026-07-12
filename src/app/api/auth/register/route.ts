@@ -37,7 +37,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (parsed.email && (await findUserByEmail(parsed.email))) {
+    if (await findUserByEmail(parsed.email)) {
       return NextResponse.json(
         { error: "An account with this email already exists." },
         { status: 409 },

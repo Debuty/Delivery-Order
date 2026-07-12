@@ -17,12 +17,25 @@
       "noAccount": "ليس لديك حساب؟"
     },
     "register": {
-      "title": "إنشاء حساب",
-      "subtitle": "تجربة — ينشئ مستخدماً في قاعدة البيانات.",
-      "hasAccount": "لديك حساب بالفعل؟"
+      "title": "إنشاء حسابك",
+      "subtitle": "انضم إلى شبكة المزايدات الأكثر كفاءة في الخدمات اللوجستية.",
+      "selectProfile": "اختر ملفك",
+      "profileDescription": {
+        "merchant": "انشر الشحنات وأدر عروض التوصيل",
+        "driver": "اعثر على الشحنات وقدّم عروضاً تنافسية"
+      },
+      "passwordHint": "يجب أن تكون 8 أحرف على الأقل وتحتوي على رقم.",
+      "termsPrefix": "بالتسجيل، فإنك توافق على",
+      "termsOfService": "شروط الخدمة",
+      "termsAnd": "و",
+      "privacyPolicy": "سياسة الخصوصية",
+      "submit": "إنشاء حسابي",
+      "hasAccount": "لديك حساب بالفعل؟",
+      "loginHere": "سجّل الدخول هنا"
     },
     "fields": {
       "fullName": "الاسم الكامل",
+      "workEmail": "البريد الإلكتروني للعمل",
       "phoneNumber": "رقم الهاتف",
       "email": "البريد الإلكتروني",
       "emailOptional": "البريد (اختياري)",
@@ -39,6 +52,15 @@
       "signingIn": "جاري الدخول…",
       "createAccount": "إنشاء حساب",
       "creatingAccount": "جاري الإنشاء…"
+    }
+  },
+  "dashboard": {
+    "appName": "LogiBid",
+    "defaultTitle": "لوحة التحكم",
+    "sidebarNav": "قائمة التنقل الجانبية",
+    "roles": {
+      "merchant": "بوابة التاجر",
+      "courier": "بوابة الناقل"
     }
   },
   "marketplace": {

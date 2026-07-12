@@ -1,20 +1,13 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { clearUser, setUser } from "@/features/auth/store/authSlice";
-import type { AuthUser, UserType } from "@/features/auth/types";
+import type { AuthUser } from "@/features/auth/types";
 import { axiosBaseQuery } from "@/shared/api-client/axiosBaseQuery";
+import type { RegisterPayload } from "@/shared/validation/authSchemas";
 
 type LoginPayload = {
   phoneNumber?: string;
   email?: string;
   password: string;
-};
-
-type RegisterPayload = {
-  fullName: string;
-  phoneNumber: string;
-  email?: string | null;
-  password: string;
-  userType: UserType;
 };
 
 type AuthSuccessResponse = {

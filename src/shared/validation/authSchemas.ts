@@ -1,17 +1,25 @@
 import { z } from "zod";
 
 const phoneSchema = z.string().trim().min(8).max(20);
-const passwordSchema = z.string().min(8).max(128);
+
+const passwordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters.")
+  .max(128)
+  .regex(/\d/, "Password must include at least one number.");
 
 export const registerSchema = z.object({
   fullName: z.string().trim().min(1).max(150),
   phoneNumber: phoneSchema,
-  email: z
-    .union([z.string().email(), z.literal("")])
-    .optional()
-    .transform((v) => (v === "" || v === undefined ? null : v)),
+  email: z.string().trim().email(),
   password: passwordSchema,
-  userType: z.enum(["merchant", "driver", "both"]),
+  userType: z.enum(["merchant", "driver"]),
+});
+
+export const registerFormSchema = registerSchema.extend({
+  acceptTerms: z.literal(true, {
+    message: "You must accept the terms to continue.",
+  }),
 });
 
 export const loginSchema = z
@@ -30,7 +38,7 @@ export const loginFormSchema = z
     mode: z.enum(["phone", "email"]),
     phoneNumber: z.string(),
     email: z.string(),
-    password: passwordSchema,
+    password: z.string().min(1).max(128),
   })
   .superRefine((data, ctx) => {
     if (data.mode === "phone") {
@@ -51,6 +59,7 @@ export const loginFormSchema = z
     }
   });
 
-export type RegisterFormValues = z.input<typeof registerSchema>;
-export type RegisterFormOutput = z.infer<typeof registerSchema>;
+export type RegisterFormValues = z.input<typeof registerFormSchema>;
+export type RegisterFormOutput = z.infer<typeof registerFormSchema>;
+export type RegisterPayload = z.infer<typeof registerSchema>;
 export type LoginFormValues = z.infer<typeof loginFormSchema>;

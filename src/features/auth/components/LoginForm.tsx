@@ -133,7 +133,7 @@ export function LoginForm() {
 
         <p className="text-center text-sm text-slate-600">
           {t("auth.login.noAccount")}{" "}
-          <Link href={ROUTES.register} className="font-medium text-indigo-600 hover:underline">
+          <Link href={ROUTES.home} className="font-medium text-indigo-600 hover:underline">
             {t("auth.actions.createAccount")}
           </Link>
         </p>

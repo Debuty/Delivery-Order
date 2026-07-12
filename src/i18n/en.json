@@ -17,12 +17,25 @@
       "noAccount": "No account yet?"
     },
     "register": {
-      "title": "Create account",
-      "subtitle": "Demo signup — creates a user in SQL Server.",
-      "hasAccount": "Already have an account?"
+      "title": "Create your account",
+      "subtitle": "Join the most efficient bidding network in logistics.",
+      "selectProfile": "Select your profile",
+      "profileDescription": {
+        "merchant": "Post loads and manage shipping bids",
+        "driver": "Find loads and submit competitive bids"
+      },
+      "passwordHint": "Must be at least 8 characters with a number.",
+      "termsPrefix": "By registering, you agree to our",
+      "termsOfService": "Terms of Service",
+      "termsAnd": "and",
+      "privacyPolicy": "Privacy Policy",
+      "submit": "Create My Account",
+      "hasAccount": "Already have an account?",
+      "loginHere": "Login here"
     },
     "fields": {
       "fullName": "Full name",
+      "workEmail": "Work email",
       "phoneNumber": "Phone number",
       "email": "Email",
       "emailOptional": "Email (optional)",
@@ -39,6 +52,15 @@
       "signingIn": "Signing in…",
       "createAccount": "Create account",
       "creatingAccount": "Creating account…"
+    }
+  },
+  "dashboard": {
+    "appName": "LogiBid",
+    "defaultTitle": "Dashboard",
+    "sidebarNav": "Sidebar navigation",
+    "roles": {
+      "merchant": "Merchant Portal",
+      "courier": "Carrier Portal"
     }
   },
   "marketplace": {
