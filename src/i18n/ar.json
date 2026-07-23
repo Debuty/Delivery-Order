@@ -44,8 +44,7 @@
     },
     "userType": {
       "merchant": "تاجر",
-      "driver": "مندوب",
-      "both": "تاجر ومندوب"
+      "driver": "مندوب"
     },
     "actions": {
       "signIn": "دخول",
@@ -58,6 +57,7 @@
     "appName": "LogiBid",
     "defaultTitle": "لوحة التحكم",
     "sidebarNav": "قائمة التنقل الجانبية",
+    "postLoad": "نشر شحنة",
     "roles": {
       "merchant": "بوابة التاجر",
       "courier": "بوابة الناقل"
@@ -105,7 +105,77 @@
       "bidLine": "طلب #{{orderId}} — {{driver}} · {{price}}",
       "accept": "قبول",
       "orderCreated": "تم إنشاء الطلب.",
-      "bidAccepted": "تم قبول العرض وتعيين المندوب."
+      "bidAccepted": "تم قبول العرض وتعيين المندوب.",
+      "recentShipments": "الشحنات الأخيرة",
+      "table": {
+        "filter": "تصفية",
+        "export": "تصدير",
+        "orderId": "رقم الطلب",
+        "route": "المسار",
+        "status": "الحالة",
+        "dateTime": "التاريخ والوقت",
+        "action": "إجراء",
+        "origin": "الانطلاق",
+        "destination": "الوجهة",
+        "viewDetails": "عرض التفاصيل",
+        "showing": "عرض {{from}} إلى {{to}} من {{total}} طلب",
+        "previousPage": "الصفحة السابقة",
+        "nextPage": "الصفحة التالية"
+      },
+      "orderDetails": {
+        "breadcrumbOrders": "الطلبات",
+        "biddingOpen": "المزايدة مفتوحة",
+        "moreActions": "المزيد من الإجراءات",
+        "pickup": "الاستلام",
+        "delivery": "التسليم",
+        "cargoType": "نوع الحمولة",
+        "weight": "الوزن",
+        "lbs": "رطل",
+        "routePreview": "معاينة المسار",
+        "marketInsightTitle": "رؤية السوق",
+        "marketInsightBody": "عرضك {{offered}} {{direction}} بنسبة {{percent}}% من متوسط السوق الحالي {{average}}. العروض التنافسية عادة تكون قريبة من المتوسط.",
+        "below": "أقل",
+        "above": "أعلى",
+        "carrierBids": "عروض المناديب ({{count}})",
+        "filterBids": "تصفية العروض",
+        "sortBids": "ترتيب العروض",
+        "noBids": "لا توجد عروض مناديب لهذا الطلب بعد.",
+        "recommended": "موصى به",
+        "deliveries": "{{count}} توصيلة",
+        "eta": "الوصول المتوقع",
+        "etaDays": "{{count}} يوم",
+        "bidAmount": "قيمة العرض",
+        "acceptBid": "قبول العرض",
+        "accepted": "تم القبول",
+        "viewOlderBids": "عرض العروض الأقدم",
+        "hideOlderBids": "إخفاء العروض الأقدم",
+        "notFoundTitle": "الطلب غير موجود",
+        "notFoundBody": "لم نتمكن من العثور على الطلب #{{orderId}} في بيانات العرض التجريبي.",
+        "backToOrders": "العودة إلى الطلبات"
+      }
+    },
+    "postLoad": {
+      "title": "إنشاء طلب جديد",
+      "subtitle": "أدخل التفاصيل أدناه لنشر طلب الشحن لشبكة المناديب.",
+      "close": "إغلاق",
+      "fields": {
+        "pickupLocation": "موقع الاستلام",
+        "dropoffLocation": "موقع التسليم",
+        "description": "الوصف",
+        "merchantOfferedPrice": "السعر المعروض",
+        "estimatedDistance": "المسافة التقديرية (كم)",
+        "estimatedDuration": "المدة التقديرية (ساعة)",
+        "specialInstructions": "تعليمات خاصة"
+      },
+      "placeholders": {
+        "pickupLocation": "123 Logistics Way, Port City",
+        "dropoffLocation": "456 Retail Blvd, Commerce Center",
+        "description": "صف نوع الحمولة والوزن وأي تعليمات خاصة...",
+        "specialInstructions": "أغراض قابلة للكسر، وقت التسليم المفضل... (اختياري)"
+      },
+      "infoBanner": "بعد النشر سيظهر الطلب لكل المناديب المعتمدين في الشبكة، وستصلك العروض قريباً.",
+      "saveDraft": "حفظ كمسودة",
+      "postOrder": "نشر الطلب"
     },
     "courier": {
       "title": "لوحة المندوب",

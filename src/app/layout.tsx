@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { I18nProvider } from "@/providers/I18nProvider";
 import { MuiProvider } from "@/providers/MuiProvider";
 import { ReduxProvider } from "@/providers/ReduxProvider";
+import "../styles/tailwind.css";
 import "../styles/globals.scss";
 
 const geistSans = Geist({
@@ -33,9 +34,9 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <ReduxProvider>
-          <MuiProvider>
+          {/* <MuiProvider> */}
             <I18nProvider>{children}</I18nProvider>
-          </MuiProvider>
+          {/* </MuiProvider> */}
         </ReduxProvider>
       </body>
     </html>

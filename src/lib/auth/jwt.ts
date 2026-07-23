@@ -43,11 +43,7 @@ export async function verifyAccessToken(
   });
 
   const userType = payload.userType;
-  if (
-    userType !== "merchant" &&
-    userType !== "driver" &&
-    userType !== "both"
-  ) {
+  if (userType !== "merchant" && userType !== "driver") {
     throw new Error("Invalid token payload");
   }
 

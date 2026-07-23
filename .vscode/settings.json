@@ -2,5 +2,13 @@
   "files.associations": {
     ".env": "properties",
     ".env.*": "properties"
+  },
+  "tailwindCSS.experimental.configFile": "src/styles/tailwind.css",
+  "tailwindCSS.includeLanguages": {
+    "typescript": "javascript",
+    "typescriptreact": "javascript"
+  },
+  "editor.quickSuggestions": {
+    "strings": "on"
   }
 }

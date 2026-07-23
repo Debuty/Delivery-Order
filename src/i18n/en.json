@@ -44,8 +44,7 @@
     },
     "userType": {
       "merchant": "Merchant",
-      "driver": "Courier (driver)",
-      "both": "Merchant & courier"
+      "driver": "Courier (driver)"
     },
     "actions": {
       "signIn": "Sign in",
@@ -58,6 +57,7 @@
     "appName": "LogiBid",
     "defaultTitle": "Dashboard",
     "sidebarNav": "Sidebar navigation",
+    "postLoad": "Post a Load",
     "roles": {
       "merchant": "Merchant Portal",
       "courier": "Carrier Portal"
@@ -105,7 +105,77 @@
       "bidLine": "Order #{{orderId}} — {{driver}} · {{price}}",
       "accept": "Accept",
       "orderCreated": "Order created.",
-      "bidAccepted": "Bid accepted. Courier assigned."
+      "bidAccepted": "Bid accepted. Courier assigned.",
+      "recentShipments": "Recent Shipments",
+      "table": {
+        "filter": "Filter",
+        "export": "Export",
+        "orderId": "Order ID",
+        "route": "Route",
+        "status": "Status",
+        "dateTime": "Date & Time",
+        "action": "Action",
+        "origin": "Origin",
+        "destination": "Destination",
+        "viewDetails": "View Details",
+        "showing": "Showing {{from}} to {{to}} of {{total}} orders",
+        "previousPage": "Previous page",
+        "nextPage": "Next page"
+      },
+      "orderDetails": {
+        "breadcrumbOrders": "Orders",
+        "biddingOpen": "Bidding Open",
+        "moreActions": "More actions",
+        "pickup": "Pickup",
+        "delivery": "Delivery",
+        "cargoType": "Cargo Type",
+        "weight": "Weight",
+        "lbs": "lbs",
+        "routePreview": "Route preview",
+        "marketInsightTitle": "Market Insight",
+        "marketInsightBody": "Your offer {{offered}} is {{percent}}% {{direction}} the current market average of {{average}}. Competitive bids usually land near the average.",
+        "below": "below",
+        "above": "above",
+        "carrierBids": "Carrier Bids ({{count}})",
+        "filterBids": "Filter bids",
+        "sortBids": "Sort bids",
+        "noBids": "No carrier bids yet for this order.",
+        "recommended": "Recommended",
+        "deliveries": "{{count}} deliveries",
+        "eta": "ETA",
+        "etaDays": "{{count}} days",
+        "bidAmount": "Bid Amount",
+        "acceptBid": "Accept Bid",
+        "accepted": "Accepted",
+        "viewOlderBids": "View older bids",
+        "hideOlderBids": "Hide older bids",
+        "notFoundTitle": "Order not found",
+        "notFoundBody": "We could not find order #{{orderId}} in the demo data.",
+        "backToOrders": "Back to orders"
+      }
+    },
+    "postLoad": {
+      "title": "Create New Order",
+      "subtitle": "Fill in the details below to broadcast your shipment order to our fleet network.",
+      "close": "Close",
+      "fields": {
+        "pickupLocation": "Pickup Location",
+        "dropoffLocation": "Dropoff Location",
+        "description": "Description",
+        "merchantOfferedPrice": "Offered Price",
+        "estimatedDistance": "Est. Distance (km)",
+        "estimatedDuration": "Est. Duration (hrs)",
+        "specialInstructions": "Special Instructions"
+      },
+      "placeholders": {
+        "pickupLocation": "123 Logistics Way, Port City",
+        "dropoffLocation": "456 Retail Blvd, Commerce Center",
+        "description": "Describe the cargo type, weight, and any handling instructions...",
+        "specialInstructions": "Fragile items, delivery time preferences, gate codes... (optional)"
+      },
+      "infoBanner": "Once posted, this order will be visible to all verified carriers in the network. You will receive bids shortly.",
+      "saveDraft": "Save as Draft",
+      "postOrder": "Post Order"
     },
     "courier": {
       "title": "Courier dashboard",

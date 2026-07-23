@@ -1,0 +1,28 @@
+export type { IconProps } from "@/shared/icons/types";
+
+export { ArrowRightIcon } from "@/shared/icons/ArrowRightIcon";
+export { BuildingIcon } from "@/shared/icons/BuildingIcon";
+export { CarrierIcon } from "@/shared/icons/CarrierIcon";
+export { CheckIcon } from "@/shared/icons/CheckIcon";
+export { ChevronDownIcon } from "@/shared/icons/ChevronDownIcon";
+export { ChevronLeftIcon } from "@/shared/icons/ChevronLeftIcon";
+export { ChevronRightIcon } from "@/shared/icons/ChevronRightIcon";
+export { ClockIcon } from "@/shared/icons/ClockIcon";
+export { CloseIcon } from "@/shared/icons/CloseIcon";
+export { DistanceIcon } from "@/shared/icons/DistanceIcon";
+export { EllipsisVerticalIcon } from "@/shared/icons/EllipsisVerticalIcon";
+export { EmailIcon } from "@/shared/icons/EmailIcon";
+export { FilterIcon } from "@/shared/icons/FilterIcon";
+export { InfoIcon } from "@/shared/icons/InfoIcon";
+export { LocationIcon } from "@/shared/icons/LocationIcon";
+export { LockIcon } from "@/shared/icons/LockIcon";
+export { MapIcon } from "@/shared/icons/MapIcon";
+export { MerchantIcon } from "@/shared/icons/MerchantIcon";
+export { NotificationIcon } from "@/shared/icons/NotificationIcon";
+export { PackageIcon } from "@/shared/icons/PackageIcon";
+export { PhoneIcon } from "@/shared/icons/PhoneIcon";
+export { PlusIcon } from "@/shared/icons/PlusIcon";
+export { PriceIcon } from "@/shared/icons/PriceIcon";
+export { SortIcon } from "@/shared/icons/SortIcon";
+export { StarIcon } from "@/shared/icons/StarIcon";
+export { UserIcon } from "@/shared/icons/UserIcon";

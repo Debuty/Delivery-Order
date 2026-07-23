@@ -1,0 +1,4 @@
+@import "tailwindcss";
+
+/* Tell Tailwind (and IntelliSense) which files contain class names */
+@source "../**/*.{js,ts,jsx,tsx}";

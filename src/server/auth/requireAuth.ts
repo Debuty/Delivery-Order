@@ -38,11 +38,11 @@ export function parseUserId(session: AccessTokenPayload): number {
 }
 
 export function isMerchant(session: AccessTokenPayload): boolean {
-  return session.userType === "merchant" || session.userType === "both";
+  return session.userType === "merchant";
 }
 
 export function isDriver(session: AccessTokenPayload): boolean {
-  return session.userType === "driver" || session.userType === "both";
+  return session.userType === "driver";
 }
 
 export async function requireMerchant(): Promise<

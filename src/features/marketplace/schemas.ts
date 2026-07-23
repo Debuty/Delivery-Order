@@ -14,6 +14,24 @@ export const createOrderFormSchema = z.object({
 
 export type CreateOrderFormValues = z.infer<typeof createOrderFormSchema>;
 
+export const postLoadFormSchema = z.object({
+  pickupLocation: z.string().trim().min(1, "Pickup location is required.").max(255),
+  dropoffLocation: z.string().trim().min(1, "Dropoff location is required.").max(255),
+  description: z.string().trim().min(1, "Description is required.").max(500),
+  merchantOfferedPrice: z
+    .number({ message: "Offered price is required." })
+    .positive("Offered price must be greater than 0."),
+  estimatedDistance: z
+    .number({ message: "Estimated distance is required." })
+    .positive("Estimated distance must be greater than 0."),
+  estimatedDuration: z
+    .number({ message: "Estimated duration is required." })
+    .positive("Estimated duration must be greater than 0."),
+  specialInstructions: z.string().trim().max(500).optional(),
+});
+
+export type PostLoadFormValues = z.infer<typeof postLoadFormSchema>;
+
 export const placeBidFormSchema = z.object({
   deliveryNotes: z.string().trim().max(500).optional(),
 });

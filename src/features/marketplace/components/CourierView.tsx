@@ -12,6 +12,7 @@ import {
 import { StatusBadge } from "@/features/marketplace/components/StatusBadge";
 import type { AssignmentStatus } from "@/features/marketplace/types";
 import { AuthAlert } from "@/features/auth/components/AuthAlert";
+import { ArrowRightIcon } from "@/shared/icons";
 import { parseApiError } from "@/shared/utils/parseApiError";
 
 const NEXT_STATUS: Partial<
@@ -119,8 +120,10 @@ export function CourierView() {
                   <p className="font-medium text-slate-900">
                     #{order.orderId} · {order.merchantOfferedPrice}
                   </p>
-                  <p className="text-sm text-slate-600">
-                    {order.pickupAddress ?? "—"} → {order.deliveryAddress ?? "—"}
+                  <p className="flex items-center gap-1.5 text-sm text-slate-600">
+                    <span>{order.pickupAddress ?? "—"}</span>
+                    <ArrowRightIcon className="h-3.5 w-3.5 shrink-0 text-slate-400 rtl:rotate-180" />
+                    <span>{order.deliveryAddress ?? "—"}</span>
                   </p>
                 </div>
                 {order.hasMyBid ? (

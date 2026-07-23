@@ -1,4 +1,4 @@
-export type UserType = "merchant" | "driver" | "both";
+export type UserType = "merchant" | "driver";
 
 export type AuthUser = {
   id: string;

@@ -18,8 +18,8 @@ CREATE TABLE [dbo].[Users] (
     FullName NVARCHAR(150) NOT NULL,
     PhoneNumber NVARCHAR(20) NOT NULL UNIQUE,
     Email NVARCHAR(100) UNIQUE,
-    -- User type: 'merchant' or 'driver' or 'both'
-    UserType NVARCHAR(20) NOT NULL CHECK (UserType IN ('merchant', 'driver', 'both')),
+    -- User type: 'merchant' or 'driver'
+    UserType NVARCHAR(20) NOT NULL CHECK (UserType IN ('merchant', 'driver')),
     -- Account status
     IsActive BIT NOT NULL DEFAULT 1,
     -- Audit fields

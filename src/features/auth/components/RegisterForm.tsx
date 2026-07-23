@@ -13,6 +13,15 @@ import { getPostAuthRoute } from "@/features/auth/utils/getPostAuthRoute";
 import { parseAuthError } from "@/features/auth/utils/parseAuthError";
 import { ROUTES } from "@/shared/constants/routes";
 import {
+  CarrierIcon,
+  CheckIcon,
+  EmailIcon,
+  LockIcon,
+  MerchantIcon,
+  PhoneIcon,
+  UserIcon,
+} from "@/shared/icons";
+import {
   registerFormSchema,
   type RegisterFormOutput,
   type RegisterFormValues,
@@ -26,90 +35,10 @@ const PROFILE_OPTIONS: {
   { value: "driver", icon: "carrier" },
 ];
 
-function UserIcon() {
-  return (
-    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.75}
-        d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a8.25 8.25 0 0115 0"
-      />
-    </svg>
-  );
-}
-
-function PhoneIcon() {
-  return (
-    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.75}
-        d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"
-      />
-    </svg>
-  );
-}
-
-function EmailIcon() {
-  return (
-    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.75}
-        d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25H4.5a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0l-7.5-4.615a2.25 2.25 0 01-1.07-1.916V6.75"
-      />
-    </svg>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.75}
-        d="M16.5 10.5V7.875a4.5 4.5 0 10-9 0V10.5m-.75 0h10.125A1.125 1.125 0 0121 11.625v7.125A1.125 1.125 0 0119.875 19.875H4.125A1.125 1.125 0 013 18.75V11.625a1.125 1.125 0 011.125-1.125z"
-      />
-    </svg>
-  );
-}
-
-function MerchantIcon() {
-  return (
-    <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.75}
-        d="M3.75 21h16.5M4.5 9.75V21m15-11.25V21M9 21V9.75a3 3 0 016 0V21M4.5 9.75l7.5-4.875 7.5 4.875"
-      />
-    </svg>
-  );
-}
-
-function CarrierIcon() {
-  return (
-    <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.75}
-        d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375A1.125 1.125 0 012.25 17.625V9.75m0 0h19.5M2.25 9.75V6.375A1.125 1.125 0 013.375 5.25h2.25m13.5 4.5V6.375A1.125 1.125 0 0119.5 5.25h2.25M6 5.25h3.75"
-      />
-    </svg>
-  );
-}
-
 function CheckBadge() {
   return (
     <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-violet-600 text-white">
-      <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M4.5 12.75l6 6 9-13.5" />
-      </svg>
+      <CheckIcon className="h-3 w-3" />
     </span>
   );
 }
@@ -223,7 +152,7 @@ export function RegisterForm() {
                           selected ? "bg-violet-100 text-violet-700" : "bg-slate-100 text-slate-500"
                         }`}
                       >
-                        <Icon />
+                        <Icon className="h-6 w-6" />
                       </span>
                       <span className="block text-sm font-semibold text-slate-900">
                         {t(`auth.userType.${option.value}`)}
@@ -246,7 +175,7 @@ export function RegisterForm() {
           label={t("auth.fields.fullName")}
           autoComplete="name"
           placeholder="John Doe"
-          icon={<UserIcon />}
+          icon={<UserIcon className="h-4 w-4" />}
           error={errors.fullName?.message}
           {...register("fullName")}
         />
@@ -256,7 +185,7 @@ export function RegisterForm() {
           type="email"
           autoComplete="email"
           placeholder="john@logistics.com"
-          icon={<EmailIcon />}
+          icon={<EmailIcon className="h-4 w-4" />}
           error={errors.email?.message}
           {...register("email")}
         />
@@ -266,7 +195,7 @@ export function RegisterForm() {
           type="tel"
           autoComplete="tel"
           placeholder="01000000000"
-          icon={<PhoneIcon />}
+          icon={<PhoneIcon className="h-4 w-4" />}
           error={errors.phoneNumber?.message}
           {...register("phoneNumber")}
         />
@@ -277,7 +206,7 @@ export function RegisterForm() {
             type="password"
             autoComplete="new-password"
             placeholder="••••••••"
-            icon={<LockIcon />}
+            icon={<LockIcon className="h-4 w-4" />}
             error={errors.password?.message}
             {...register("password")}
           />

@@ -1,116 +1,33 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import {
-  useAcceptBidMutation,
-  useCreateMerchantOrderMutation,
-  useMerchantBidsQuery,
-  useMerchantOrdersQuery,
-  useMerchantStatsQuery,
-} from "@/features/marketplace/api/marketplaceApi";
+import { useMerchantStatsQuery } from "@/features/marketplace/api/marketplaceApi";
 import { StatusBadge } from "@/features/marketplace/components/StatusBadge";
+import { DEMO_MERCHANT_ORDERS } from "@/features/marketplace/data/demoMerchantOrders";
 import {
-  createOrderFormSchema,
-  type CreateOrderFormValues,
-} from "@/features/marketplace/schemas";
-import type { OrderStatus } from "@/features/marketplace/types";
-import { AuthAlert } from "@/features/auth/components/AuthAlert";
-import { AuthField } from "@/features/auth/components/AuthField";
-import { parseApiError } from "@/shared/utils/parseApiError";
+  ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from "@/shared/icons";
+import { ROUTES } from "@/shared/constants/routes";
 
-const ORDER_FILTERS: Array<OrderStatus | "all"> = [
-  "all",
-  "pending",
-  "accepted",
-  "in_progress",
-  "completed",
-  "cancelled",
-];
+const PAGE_SIZE = 4;
 
 export function MerchantView() {
   const { t } = useTranslation();
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   const { data: statsRes, isLoading: statsLoading } = useMerchantStatsQuery();
-  const { data: ordersRes, isLoading: ordersLoading } = useMerchantOrdersQuery(
-    statusFilter === "all" ? {} : { status: statusFilter },
-  );
-  const { data: bidsRes, isLoading: bidsLoading } = useMerchantBidsQuery({});
-  const [createOrder, { isLoading: creating }] = useCreateMerchantOrderMutation();
-  const [acceptBid, { isLoading: accepting }] = useAcceptBidMutation();
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<CreateOrderFormValues>({
-    resolver: zodResolver(createOrderFormSchema),
-    defaultValues: {
-      pickupLatitude: 30.0444,
-      pickupLongitude: 31.2357,
-      deliveryLatitude: 30.05,
-      deliveryLongitude: 31.24,
-      pickupAddress: "",
-      deliveryAddress: "",
-      merchantOfferedPrice: 100,
-      orderDescription: "",
-      specialInstructions: "",
-    },
-  });
-
   const stats = statsRes?.data;
-  const orders = ordersRes?.data ?? [];
-  const bids = bidsRes?.data ?? [];
 
-  const onCreate = handleSubmit(async (values) => {
-    setError(null);
-    setMessage(null);
-    try {
-      await createOrder({
-        ...values,
-        pickupAddress: values.pickupAddress || undefined,
-        deliveryAddress: values.deliveryAddress || undefined,
-        orderDescription: values.orderDescription || undefined,
-        specialInstructions: values.specialInstructions || undefined,
-      }).unwrap();
-      setMessage(t("marketplace.merchant.orderCreated"));
-      reset();
-    } catch (err) {
-      setError(parseApiError(err));
-    }
-  });
-
-  async function handleAccept(orderId: number, offerId: number) {
-    setError(null);
-    setMessage(null);
-    try {
-      await acceptBid({ orderId, offerId }).unwrap();
-      setMessage(t("marketplace.merchant.bidAccepted"));
-    } catch (err) {
-      setError(parseApiError(err));
-    }
-  }
+  const totalPages = Math.ceil(DEMO_MERCHANT_ORDERS.length / PAGE_SIZE);
+  const pageStart = (page - 1) * PAGE_SIZE;
+  const pageRows = DEMO_MERCHANT_ORDERS.slice(pageStart, pageStart + PAGE_SIZE);
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">
-          {t("marketplace.merchant.title")}
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">{t("marketplace.merchant.subtitle")}</p>
-      </div>
-
-      {message ? (
-        <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</p>
-      ) : null}
-      {error ? <AuthAlert message={error} /> : null}
-
+    <div className="space-y-6">
       <section className="grid gap-3 sm:grid-cols-3">
         {[
           { label: t("marketplace.stats.total"), value: stats?.total },
@@ -132,174 +49,141 @@ export function MerchantView() {
         ))}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-lg font-medium text-slate-900">
-          {t("marketplace.merchant.createOrder")}
-        </h2>
-        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={onCreate} noValidate>
-          <AuthField
-            label={t("marketplace.fields.pickupLat")}
-            type="number"
-            step="any"
-            error={errors.pickupLatitude?.message}
-            {...register("pickupLatitude", { valueAsNumber: true })}
-          />
-          <AuthField
-            label={t("marketplace.fields.pickupLng")}
-            type="number"
-            step="any"
-            error={errors.pickupLongitude?.message}
-            {...register("pickupLongitude", { valueAsNumber: true })}
-          />
-          <AuthField
-            label={t("marketplace.fields.deliveryLat")}
-            type="number"
-            step="any"
-            error={errors.deliveryLatitude?.message}
-            {...register("deliveryLatitude", { valueAsNumber: true })}
-          />
-          <AuthField
-            label={t("marketplace.fields.deliveryLng")}
-            type="number"
-            step="any"
-            error={errors.deliveryLongitude?.message}
-            {...register("deliveryLongitude", { valueAsNumber: true })}
-          />
-          <AuthField
-            label={t("marketplace.fields.pickupAddress")}
-            error={errors.pickupAddress?.message}
-            {...register("pickupAddress")}
-          />
-          <AuthField
-            label={t("marketplace.fields.deliveryAddress")}
-            error={errors.deliveryAddress?.message}
-            {...register("deliveryAddress")}
-          />
-          <AuthField
-            label={t("marketplace.fields.price")}
-            type="number"
-            step="0.01"
-            error={errors.merchantOfferedPrice?.message}
-            {...register("merchantOfferedPrice", { valueAsNumber: true })}
-          />
-          <AuthField
-            label={t("marketplace.fields.description")}
-            error={errors.orderDescription?.message}
-            {...register("orderDescription")}
-          />
-          <div className="sm:col-span-2">
-            <AuthField
-              label={t("marketplace.fields.instructions")}
-              error={errors.specialInstructions?.message}
-              {...register("specialInstructions")}
-            />
-          </div>
-          <div className="sm:col-span-2">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
+          <h2 className="text-lg font-semibold text-slate-900">
+            {t("marketplace.merchant.recentShipments")}
+          </h2>
+          <div className="flex gap-2">
             <button
-              type="submit"
-              disabled={creating}
-              className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              type="button"
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
             >
-              {creating
-                ? t("marketplace.actions.saving")
-                : t("marketplace.merchant.submitOrder")}
+              {t("marketplace.merchant.table.filter")}
+            </button>
+            <button
+              type="button"
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+            >
+              {t("marketplace.merchant.table.export")}
             </button>
           </div>
-        </form>
-      </section>
+        </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-medium text-slate-900">
-            {t("marketplace.merchant.orders")}
-          </h2>
-          <div className="flex flex-wrap gap-1">
-            {ORDER_FILTERS.map((f) => (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-sm rtl:text-right">
+            <thead>
+              <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <th className="px-5 py-3">
+                  {t("marketplace.merchant.table.orderId")}
+                </th>
+                <th className="px-5 py-3">
+                  {t("marketplace.merchant.table.route")}
+                </th>
+                <th className="px-5 py-3">
+                  {t("marketplace.merchant.table.status")}
+                </th>
+                <th className="px-5 py-3">
+                  {t("marketplace.merchant.table.dateTime")}
+                </th>
+                <th className="px-5 py-3 text-right rtl:text-left">
+                  {t("marketplace.merchant.table.action")}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {pageRows.map((shipment) => (
+                <tr key={shipment.id} className="hover:bg-slate-50/60">
+                  <td className="px-5 py-4 font-semibold text-slate-900">
+                    #{shipment.id}
+                  </td>
+                  <td className="px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <div>
+                        <p className="font-medium text-slate-900">
+                          {shipment.origin}
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          {t("marketplace.merchant.table.origin")}
+                        </p>
+                      </div>
+                      <ArrowRightIcon className="h-4 w-4 shrink-0 text-slate-300 rtl:rotate-180" />
+                      <div>
+                        <p className="font-medium text-slate-900">
+                          {shipment.destination}
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          {t("marketplace.merchant.table.destination")}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-5 py-4">
+                    <StatusBadge status={shipment.status} />
+                  </td>
+                  <td className="px-5 py-4">
+                    <p className="font-medium text-slate-900">
+                      {shipment.date}
+                    </p>
+                    <p className="text-xs text-slate-400">{shipment.time}</p>
+                  </td>
+                  <td className="px-5 py-4 text-right rtl:text-left">
+                    <Link
+                      href={ROUTES.merchantOrder(shipment.id)}
+                      className="cursor-pointer text-sm font-semibold text-violet-600 transition hover:text-violet-800"
+                    >
+                      {t("marketplace.merchant.table.viewDetails")}
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
+          <p className="text-sm text-slate-500">
+            {t("marketplace.merchant.table.showing", {
+              from: pageStart + 1,
+              to: Math.min(pageStart + PAGE_SIZE, DEMO_MERCHANT_ORDERS.length),
+              total: DEMO_MERCHANT_ORDERS.length,
+            })}
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={page === 1}
+              onClick={() => setPage((p) => p - 1)}
+              aria-label={t("marketplace.merchant.table.previousPage")}
+              className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
               <button
-                key={f}
+                key={p}
                 type="button"
-                onClick={() => setStatusFilter(f)}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${
-                  statusFilter === f
-                    ? "bg-indigo-600 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                onClick={() => setPage(p)}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                  p === page
+                    ? "bg-violet-600 text-white"
+                    : "text-slate-600 hover:bg-slate-50"
                 }`}
               >
-                {f === "all" ? t("marketplace.filters.all") : f.replace(/_/g, " ")}
+                {p}
               </button>
             ))}
+            <button
+              type="button"
+              disabled={page === totalPages}
+              onClick={() => setPage((p) => p + 1)}
+              aria-label={t("marketplace.merchant.table.nextPage")}
+              className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" />
+            </button>
           </div>
         </div>
-        {ordersLoading ? (
-          <p className="mt-4 text-sm text-slate-500">{t("marketplace.loading")}</p>
-        ) : orders.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">{t("marketplace.empty")}</p>
-        ) : (
-          <ul className="mt-4 divide-y divide-slate-100">
-            {orders.map((order) => (
-              <li key={order.orderId} className="flex flex-wrap items-start justify-between gap-2 py-3">
-                <div>
-                  <p className="font-medium text-slate-900">
-                    #{order.orderId} · {order.merchantOfferedPrice}
-                  </p>
-                  <p className="text-sm text-slate-600">
-                    {order.pickupAddress ?? "—"} → {order.deliveryAddress ?? "—"}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    {t("marketplace.merchant.bidCount", { count: order.bidCount })}
-                  </p>
-                </div>
-                <StatusBadge status={order.status} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-lg font-medium text-slate-900">
-          {t("marketplace.merchant.bids")}
-        </h2>
-        {bidsLoading ? (
-          <p className="mt-4 text-sm text-slate-500">{t("marketplace.loading")}</p>
-        ) : bids.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">{t("marketplace.empty")}</p>
-        ) : (
-          <ul className="mt-4 divide-y divide-slate-100">
-            {bids.map((bid) => (
-              <li
-                key={bid.offerId}
-                className="flex flex-wrap items-center justify-between gap-2 py-3"
-              >
-                <div>
-                  <p className="font-medium text-slate-900">
-                    {t("marketplace.merchant.bidLine", {
-                      orderId: bid.orderId,
-                      driver: bid.driverName,
-                      price: bid.proposedPrice,
-                    })}
-                  </p>
-                  {bid.deliveryNotes ? (
-                    <p className="text-sm text-slate-500">{bid.deliveryNotes}</p>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={bid.status} />
-                  {bid.status === "pending" ? (
-                    <button
-                      type="button"
-                      disabled={accepting}
-                      onClick={() => void handleAccept(bid.orderId, bid.offerId)}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-                    >
-                      {t("marketplace.merchant.accept")}
-                    </button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
     </div>
   );

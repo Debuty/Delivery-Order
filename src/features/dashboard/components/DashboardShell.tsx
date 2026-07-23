@@ -5,11 +5,12 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { DashboardNavbar } from "@/features/dashboard/components/DashboardNavbar";
 import { DashboardSidebar } from "@/features/dashboard/components/DashboardSidebar";
-import { getDashboardRole } from "@/features/dashboard/utils/getDashboardRole";
+import type { DashboardRole } from "@/features/dashboard/types";
 import { AuthHydrator } from "@/providers/AuthHydrator";
 import { ROUTES } from "@/shared/constants/routes";
 
 type DashboardShellProps = {
+  role: DashboardRole;
   children: ReactNode;
 };
 
@@ -23,10 +24,9 @@ function getPageTitle(pathname: string, t: (key: string) => string): string {
   return t("dashboard.defaultTitle");
 }
 
-export function DashboardShell({ children }: DashboardShellProps) {
+export function DashboardShell({ role, children }: DashboardShellProps) {
   const { t } = useTranslation();
   const pathname = usePathname();
-  const role = getDashboardRole(pathname);
   const pageTitle = getPageTitle(pathname, t);
 
   return (
