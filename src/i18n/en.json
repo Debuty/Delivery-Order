@@ -78,9 +78,10 @@
       "all": "All"
     },
     "stats": {
-      "total": "Total orders",
-      "pendingArrival": "Pending arrival",
-      "inTransit": "In transit"
+      "total": "Total Orders",
+      "pendingArrival": "Pending Arrival",
+      "inTransit": "In Transit",
+      "deliverySuccess": "Delivery Success"
     },
     "fields": {
       "pickupLat": "Pickup latitude",

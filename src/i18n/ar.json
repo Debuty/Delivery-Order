@@ -80,7 +80,8 @@
     "stats": {
       "total": "إجمالي الطلبات",
       "pendingArrival": "بانتظار الوصول",
-      "inTransit": "قيد التوصيل"
+      "inTransit": "قيد التوصيل",
+      "deliverySuccess": "نجاح التوصيل"
     },
     "fields": {
       "pickupLat": "خط عرض الاستلام",

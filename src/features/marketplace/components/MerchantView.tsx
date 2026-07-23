@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMerchantStatsQuery } from "@/features/marketplace/api/marketplaceApi";
 import { StatusBadge } from "@/features/marketplace/components/StatusBadge";
 import { DEMO_MERCHANT_ORDERS } from "@/features/marketplace/data/demoMerchantOrders";
 import {
@@ -19,31 +18,53 @@ export function MerchantView() {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
 
-  const { data: statsRes, isLoading: statsLoading } = useMerchantStatsQuery();
-  const stats = statsRes?.data;
+  // const { isLoading: statsLoading } = useMerchantStatsQuery();
+
+  const demoStats = {
+    total: 1284,
+    inTransit: 42,
+    pendingArrival: 18,
+    deliverySuccess: 98.4,
+  };
 
   const totalPages = Math.ceil(DEMO_MERCHANT_ORDERS.length / PAGE_SIZE);
   const pageStart = (page - 1) * PAGE_SIZE;
   const pageRows = DEMO_MERCHANT_ORDERS.slice(pageStart, pageStart + PAGE_SIZE);
 
+  const statCards = [
+    {
+      label: t("marketplace.stats.total"),
+      value: demoStats.total.toLocaleString(),
+      valueClassName: "text-slate-900",
+    },
+    {
+      label: t("marketplace.stats.inTransit"),
+      value: demoStats.inTransit.toLocaleString(),
+      valueClassName: "text-blue-600",
+    },
+    {
+      label: t("marketplace.stats.pendingArrival"),
+      value: demoStats.pendingArrival.toLocaleString(),
+      valueClassName: "text-orange-500",
+    },
+    {
+      label: t("marketplace.stats.deliverySuccess"),
+      value: `${demoStats.deliverySuccess}%`,
+      valueClassName: "text-emerald-600",
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      <section className="grid gap-3 sm:grid-cols-3">
-        {[
-          { label: t("marketplace.stats.total"), value: stats?.total },
-          {
-            label: t("marketplace.stats.pendingArrival"),
-            value: stats?.pendingArrival,
-          },
-          { label: t("marketplace.stats.inTransit"), value: stats?.inTransit },
-        ].map((card) => (
+      <section className="grid grid-cols-2 gap-7 lg:grid-cols-4 lg:gap-15">
+        {statCards.map((card) => (
           <div
             key={card.label}
             className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
           >
             <p className="text-sm text-slate-500">{card.label}</p>
-            <p className="mt-1 text-2xl font-semibold text-slate-900">
-              {statsLoading ? "…" : (card.value ?? 0)}
+            <p className={`mt-1 text-2xl font-semibold ${card.valueClassName}`}>
+              {card.value}
             </p>
           </div>
         ))}

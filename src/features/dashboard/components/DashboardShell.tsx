@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { DashboardNavbar } from "@/features/dashboard/components/DashboardNavbar";
 import { DashboardSidebar } from "@/features/dashboard/components/DashboardSidebar";
 import type { DashboardRole } from "@/features/dashboard/types";
-import { AuthHydrator } from "@/providers/AuthHydrator";
 import { ROUTES } from "@/shared/constants/routes";
 
 type DashboardShellProps = {
@@ -30,15 +29,12 @@ export function DashboardShell({ role, children }: DashboardShellProps) {
   const pageTitle = getPageTitle(pathname, t);
 
   return (
-    <>
-      <AuthHydrator />
-      <div className="flex min-h-screen bg-slate-50">
-        <DashboardSidebar role={role} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <DashboardNavbar title={pageTitle} />
-          <main className="flex-1 overflow-auto p-6">{children}</main>
-        </div>
+    <div className="flex min-h-screen bg-slate-50">
+      <DashboardSidebar role={role} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <DashboardNavbar title={pageTitle} />
+        <main className="flex-1 overflow-auto p-6">{children}</main>
       </div>
-    </>
+    </div>
   );
 }
