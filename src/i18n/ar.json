@@ -57,7 +57,13 @@
     "appName": "LogiBid",
     "defaultTitle": "لوحة التحكم",
     "sidebarNav": "قائمة التنقل الجانبية",
+    "openMenu": "فتح القائمة",
+    "closeMenu": "إغلاق القائمة",
     "postLoad": "نشر شحنة",
+    "nav": {
+      "marketplace": "السوق",
+      "myBids": "عروضي"
+    },
     "roles": {
       "merchant": "بوابة التاجر",
       "courier": "بوابة الناقل"
@@ -183,7 +189,6 @@
       "subtitle": "قدّم عروضاً على الطلبات وحدّث حالة التوصيل.",
       "availableOrders": "الطلبات المتاحة",
       "myBids": "عروضي",
-      "placeBid": "تقديم عرض",
       "alreadyBid": "تم إرسال العرض",
       "bidPlaced": "تم تقديم العرض.",
       "statusUpdated": "تم تحديث الحالة.",
@@ -197,6 +202,65 @@
         "picked_up": "تم الاستلام",
         "in_transit": "في الطريق",
         "delivered": "تم التسليم"
+      },
+      "marketplace": {
+        "title": "سوق الطلبات المتاحة",
+        "subtitle": "مزايدة شحن فورية للمناديب المعتمدين.",
+        "filter": "تصفية",
+        "newest": "الأحدث",
+        "orderId": "طلب #{{id}}",
+        "pickup": "الاستلام",
+        "delivery": "التسليم",
+        "lbs": "رطل",
+        "hoursRemaining": "متبقي {{count}} ساعة",
+        "badges": {
+          "active_bid": "عرض نشط",
+          "pending": "قيد الانتظار",
+          "urgent": "عاجل",
+          "standard": "عادي"
+        }
+      },
+      "placeBid": {
+        "title": "قدّم عرضك",
+        "close": "إغلاق",
+        "action": "تقديم عرض",
+        "orderSummary": "ملخص الطلب",
+        "summaryLine": "طلب #{{id}}: من {{from}} إلى {{to}}",
+        "bidAmount": "قيمة العرض ($)",
+        "lowBidHint": "أقل عرض حالياً {{low}}. يُفضّل المزايدة بـ {{suggest}} أو أقل.",
+        "eta": "وقت الوصول المتوقع",
+        "submit": "إرسال العرض",
+        "cancel": "إلغاء",
+        "verifiedNote": "تم التحقق مسبقاً من بيانات المندوب لهذا المسار."
+      },
+      "myBidsPage": {
+        "title": "عروضي",
+        "subtitle": "راقب وأدر عروضك النشطة على طلبات الشحن.",
+        "tabs": {
+          "all": "كل العروض",
+          "active": "نشطة",
+          "completed": "مكتملة"
+        },
+        "statuses": {
+          "pending": "قيد الانتظار",
+          "accepted": "مقبول",
+          "rejected": "مرفوض"
+        },
+        "pickup": "الاستلام",
+        "delivery": "التسليم",
+        "cargo": "الحمولة",
+        "date": "التاريخ",
+        "priceLabels": {
+          "yourBid": "عرضك",
+          "agreedPrice": "السعر المتفق عليه"
+        },
+        "actions": {
+          "viewOrder": "عرض الطلب",
+          "confirmLoad": "تأكيد الحمولة",
+          "viewHistory": "عرض السجل"
+        },
+        "exploreTitle": "استكشف السوق",
+        "exploreSubtitle": "اعثر على حمولات جديدة وقدّم عروضك."
       }
     }
   }

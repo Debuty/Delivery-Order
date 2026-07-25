@@ -7,11 +7,12 @@ import { useSelector } from "react-redux";
 import { useLogoutMutation } from "@/features/auth/api/authApi";
 import i18n from "@/i18n";
 import { ROUTES } from "@/shared/constants/routes";
-import { ChevronDownIcon, NotificationIcon } from "@/shared/icons";
+import { ChevronDownIcon, MenuIcon, NotificationIcon } from "@/shared/icons";
 import type { RootState } from "@/shared/store";
 
 type DashboardNavbarProps = {
   title: string;
+  onOpenSidebar: () => void;
 };
 
 function getInitials(fullName: string): string {
@@ -21,7 +22,7 @@ function getInitials(fullName: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export function DashboardNavbar({ title }: DashboardNavbarProps) {
+export function DashboardNavbar({ title, onOpenSidebar }: DashboardNavbarProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -67,10 +68,22 @@ export function DashboardNavbar({ title }: DashboardNavbarProps) {
   }
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6">
-      <h1 className="text-xl font-bold text-slate-900">{title}</h1>
+    <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+      <div className="flex min-w-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenSidebar}
+          aria-label={t("dashboard.openMenu")}
+          className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-50 hover:text-slate-700 lg:hidden"
+        >
+          <MenuIcon className="h-5 w-5" />
+        </button>
+        <h1 className="truncate text-lg font-bold text-slate-900 sm:text-xl">
+          {title}
+        </h1>
+      </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
         <button
           type="button"
           aria-label="Notifications"

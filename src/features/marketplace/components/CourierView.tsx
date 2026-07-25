@@ -137,7 +137,7 @@ export function CourierView() {
                     onClick={() => void handlePlaceBid(order.orderId)}
                     className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                   >
-                    {t("marketplace.courier.placeBid")}
+                    {t("marketplace.courier.placeBid.action")}
                   </button>
                 )}
               </li>

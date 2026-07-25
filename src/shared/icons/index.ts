@@ -17,6 +17,7 @@ export { InfoIcon } from "@/shared/icons/InfoIcon";
 export { LocationIcon } from "@/shared/icons/LocationIcon";
 export { LockIcon } from "@/shared/icons/LockIcon";
 export { MapIcon } from "@/shared/icons/MapIcon";
+export { MenuIcon } from "@/shared/icons/MenuIcon";
 export { MerchantIcon } from "@/shared/icons/MerchantIcon";
 export { NotificationIcon } from "@/shared/icons/NotificationIcon";
 export { PackageIcon } from "@/shared/icons/PackageIcon";

@@ -37,3 +37,12 @@ export const placeBidFormSchema = z.object({
 });
 
 export type PlaceBidFormValues = z.infer<typeof placeBidFormSchema>;
+
+export const courierPlaceBidFormSchema = z.object({
+  bidAmount: z
+    .number({ message: "Bid amount is required." })
+    .positive("Bid amount must be greater than 0."),
+  eta: z.string().trim().min(1, "ETA is required."),
+});
+
+export type CourierPlaceBidFormValues = z.infer<typeof courierPlaceBidFormSchema>;

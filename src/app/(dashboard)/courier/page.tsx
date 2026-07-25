@@ -1,5 +1,5 @@
-import { CourierView } from "@/features/marketplace/components/CourierView";
+import { AvailableOrdersView } from "@/features/marketplace/components/CourierMarketplace/AvailableOrdersView";
 
 export default function CourierDashboardPage() {
-  return <CourierView />;
+  return <AvailableOrdersView />;
 }

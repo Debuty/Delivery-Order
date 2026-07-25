@@ -57,7 +57,13 @@
     "appName": "LogiBid",
     "defaultTitle": "Dashboard",
     "sidebarNav": "Sidebar navigation",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
     "postLoad": "Post a Load",
+    "nav": {
+      "marketplace": "Marketplace",
+      "myBids": "My Bids"
+    },
     "roles": {
       "merchant": "Merchant Portal",
       "courier": "Carrier Portal"
@@ -183,7 +189,6 @@
       "subtitle": "Bid on orders and update delivery status.",
       "availableOrders": "Available orders",
       "myBids": "My bids",
-      "placeBid": "Place bid",
       "alreadyBid": "Bid sent",
       "bidPlaced": "Bid placed.",
       "statusUpdated": "Status updated.",
@@ -197,6 +202,65 @@
         "picked_up": "Mark picked up",
         "in_transit": "Mark in transit",
         "delivered": "Mark delivered"
+      },
+      "marketplace": {
+        "title": "Available Orders Marketplace",
+        "subtitle": "Real-time freight bidding for verified carriers.",
+        "filter": "Filter",
+        "newest": "Newest",
+        "orderId": "ORDER #{{id}}",
+        "pickup": "Pickup",
+        "delivery": "Delivery",
+        "lbs": "lbs",
+        "hoursRemaining": "{{count}}h remaining",
+        "badges": {
+          "active_bid": "Active Bid",
+          "pending": "Pending",
+          "urgent": "Urgent",
+          "standard": "Standard"
+        }
+      },
+      "placeBid": {
+        "title": "Place Your Bid",
+        "close": "Close",
+        "action": "Place Bid",
+        "orderSummary": "Order Summary",
+        "summaryLine": "Order #{{id}}: {{from}} to {{to}}",
+        "bidAmount": "Bid Amount ($)",
+        "lowBidHint": "Current low bid is {{low}}. Suggest bidding {{suggest}} or lower.",
+        "eta": "Estimated Time of Arrival (ETA)",
+        "submit": "Submit Bid",
+        "cancel": "Cancel",
+        "verifiedNote": "Your carrier credentials have been pre-verified for this route."
+      },
+      "myBidsPage": {
+        "title": "My Bids",
+        "subtitle": "Monitor and manage your active proposals for cargo orders.",
+        "tabs": {
+          "all": "All Bids",
+          "active": "Active",
+          "completed": "Completed"
+        },
+        "statuses": {
+          "pending": "Pending",
+          "accepted": "Accepted",
+          "rejected": "Rejected"
+        },
+        "pickup": "Pickup",
+        "delivery": "Delivery",
+        "cargo": "Cargo",
+        "date": "Date",
+        "priceLabels": {
+          "yourBid": "Your Bid",
+          "agreedPrice": "Agreed Price"
+        },
+        "actions": {
+          "viewOrder": "View Order",
+          "confirmLoad": "Confirm Load",
+          "viewHistory": "View History"
+        },
+        "exploreTitle": "Explore Marketplace",
+        "exploreSubtitle": "Find new loads and place your bids."
       }
     }
   }
