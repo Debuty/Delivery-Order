@@ -135,9 +135,10 @@
         "moreActions": "More actions",
         "pickup": "Pickup",
         "delivery": "Delivery",
-        "cargoType": "Cargo Type",
-        "weight": "Weight",
-        "lbs": "lbs",
+        "description": "Description",
+        "distance": "Distance",
+        "km": "km",
+        "etaMinutes": "{{count}} min",
         "routePreview": "Route preview",
         "marketInsightTitle": "Market Insight",
         "marketInsightBody": "Your offer {{offered}} is {{percent}}% {{direction}} the current market average of {{average}}. Competitive bids usually land near the average.",
@@ -148,16 +149,40 @@
         "sortBids": "Sort bids",
         "noBids": "No carrier bids yet for this order.",
         "recommended": "Recommended",
+        "carrier": "Carrier",
+        "bidStatus": "Status: {{status}}",
         "deliveries": "{{count}} deliveries",
         "eta": "ETA",
         "etaDays": "{{count}} days",
         "bidAmount": "Bid Amount",
         "acceptBid": "Accept Bid",
         "accepted": "Accepted",
+        "agreedPrice": "Agreed Price",
+        "assignedAt": "Assigned At",
+        "carrierNotes": "Carrier notes",
+        "assigned": {
+          "title": "Assignment",
+          "eyebrow": "Currently assigned to",
+          "headline": "{{name}}",
+          "waitingPickup": "Bid accepted — waiting for the carrier to pick up.",
+          "waitingPickupHint": "The carrier has been selected, but the shipment has not started moving yet.",
+          "inTransit": "The carrier is currently delivering this order.",
+          "completed": "This order was delivered successfully.",
+          "cancelled": "This order was cancelled after assignment.",
+          "cancelledBody": "The assignment is no longer active because the order was cancelled.",
+          "missingCarrier": "This order is assigned, but carrier details are not available yet."
+        },
+        "progress": {
+          "title": "Delivery progress",
+          "current": "Current status",
+          "assigned": "Carrier assigned",
+          "inTransit": "In transit",
+          "delivered": "Delivered"
+        },
         "viewOlderBids": "View older bids",
         "hideOlderBids": "Hide older bids",
         "notFoundTitle": "Order not found",
-        "notFoundBody": "We could not find order #{{orderId}} in the demo data.",
+        "notFoundBody": "Open this order from your shipments list so its details can be loaded.",
         "backToOrders": "Back to orders"
       }
     },
@@ -212,6 +237,11 @@
         "pickup": "Pickup",
         "delivery": "Delivery",
         "lbs": "lbs",
+        "km": "km",
+        "etaMinutes": "{{count}} min",
+        "bidCount": "{{count}} bids",
+        "noDescription": "No description provided",
+        "openForBids": "Open for bids",
         "hoursRemaining": "{{count}}h remaining",
         "badges": {
           "active_bid": "Active Bid",
@@ -227,8 +257,11 @@
         "orderSummary": "Order Summary",
         "summaryLine": "Order #{{id}}: {{from}} to {{to}}",
         "bidAmount": "Bid Amount ($)",
-        "lowBidHint": "Current low bid is {{low}}. Suggest bidding {{suggest}} or lower.",
+        "lowBidHint": "Merchant offered {{low}}. Suggest bidding {{suggest}} or lower.",
+        "deliveryNotes": "Delivery Notes",
+        "deliveryNotesPlaceholder": "Optional note for the merchant about pickup, timing, or handling...",
         "eta": "Estimated Time of Arrival (ETA)",
+        "etaDisabled": "ETA is temporarily unavailable.",
         "submit": "Submit Bid",
         "cancel": "Cancel",
         "verifiedNote": "Your carrier credentials have been pre-verified for this route."
@@ -238,8 +271,8 @@
         "subtitle": "Monitor and manage your active proposals for cargo orders.",
         "tabs": {
           "all": "All Bids",
-          "active": "Active",
-          "completed": "Completed"
+          "accepted": "accepted",
+          "rejected": "rejected"
         },
         "statuses": {
           "pending": "Pending",
@@ -249,6 +282,10 @@
         "pickup": "Pickup",
         "delivery": "Delivery",
         "cargo": "Cargo",
+        "notes": "Notes",
+        "noNotes": "No delivery notes",
+        "orderId": "Order #{{id}}",
+        "merchantOffer": "Merchant Offer",
         "date": "Date",
         "priceLabels": {
           "yourBid": "Your Bid",
@@ -256,6 +293,8 @@
         },
         "actions": {
           "viewOrder": "View Order",
+          "viewDetails": "View Details",
+          "updateStatus": "Update Status",
           "confirmLoad": "Confirm Load",
           "viewHistory": "View History"
         },

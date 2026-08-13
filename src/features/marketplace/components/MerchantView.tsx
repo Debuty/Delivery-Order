@@ -3,8 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  useMerchantOrdersQuery,
+  useMerchantStatsQuery,
+} from "@/features/marketplace/api/marketplaceApi";
 import { StatusBadge } from "@/features/marketplace/components/StatusBadge";
-import { DEMO_MERCHANT_ORDERS } from "@/features/marketplace/data/demoMerchantOrders";
+import type { Order } from "@/features/marketplace/types";
+import { stashMerchantOrder } from "@/features/marketplace/utils/merchantOrderCache";
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
@@ -12,47 +17,123 @@ import {
 } from "@/shared/icons";
 import { ROUTES } from "@/shared/constants/routes";
 
-const PAGE_SIZE = 4;
+const PAGE_SIZE = 5;
+
+function formatOrderDateTime(iso: string, locale: string) {
+  const date = new Date(iso);
+  return {
+    date: new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(date),
+    time: new Intl.DateTimeFormat(locale, {
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(date),
+  };
+}
+
+function formatAddress(address: string | null, fallback: string) {
+  const trimmed = address?.trim();
+  return trimmed ? trimmed : fallback;
+}
 
 export function MerchantView() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [page, setPage] = useState(1);
 
-  // const { isLoading: statsLoading } = useMerchantStatsQuery();
+  const { data: statsRes, isLoading: statsLoading } = useMerchantStatsQuery();
+  const stats = statsRes?.data;
 
-  const demoStats = {
-    total: 1284,
-    inTransit: 42,
-    pendingArrival: 18,
-    deliverySuccess: 98.4,
-  };
+  const {
+    data: ordersRes,
+    isLoading: ordersLoading,
+    isFetching: ordersFetching,
+  } = useMerchantOrdersQuery({ page, pageSize: PAGE_SIZE });
 
-  const totalPages = Math.ceil(DEMO_MERCHANT_ORDERS.length / PAGE_SIZE);
-  const pageStart = (page - 1) * PAGE_SIZE;
-  const pageRows = DEMO_MERCHANT_ORDERS.slice(pageStart, pageStart + PAGE_SIZE);
+  const orders = ordersRes?.data ?? [];
+  const meta = ordersRes?.meta;
+  const total = meta?.total ?? 0;
+  const totalPages = meta?.totalPages ?? 0;
+  const pageStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE;
+  const pageEnd = Math.min(pageStart + orders.length, total);
+
+  const formatStat = (value: number | undefined) =>
+    statsLoading || value === undefined ? "…" : value.toLocaleString();
 
   const statCards = [
     {
       label: t("marketplace.stats.total"),
-      value: demoStats.total.toLocaleString(),
+      value: formatStat(stats?.total),
       valueClassName: "text-slate-900",
     },
     {
       label: t("marketplace.stats.inTransit"),
-      value: demoStats.inTransit.toLocaleString(),
+      value: formatStat(stats?.inTransit),
       valueClassName: "text-blue-600",
     },
     {
       label: t("marketplace.stats.pendingArrival"),
-      value: demoStats.pendingArrival.toLocaleString(),
+      value: formatStat(stats?.pendingArrival),
       valueClassName: "text-orange-500",
     },
     {
       label: t("marketplace.stats.deliverySuccess"),
-      value: `${demoStats.deliverySuccess}%`,
+      value:
+        statsLoading || stats?.deliverySuccess === undefined
+          ? "…"
+          : `${stats.deliverySuccess}%`,
       valueClassName: "text-emerald-600",
     },
   ];
+
+  function renderOrderRow(order: Order) {
+    const { date, time } = formatOrderDateTime(order.createdAt, i18n.language);
+    const origin = formatAddress(order.pickupAddress, "—");
+    const destination = formatAddress(order.deliveryAddress, "—");
+
+    return (
+      <tr key={order.orderId} className="hover:bg-slate-50/60">
+        <td className="px-5 py-4 font-semibold text-slate-900">
+          #{order.orderId}
+        </td>
+        <td className="px-5 py-4">
+          <div className="flex items-center gap-3">
+            <div>
+              <p className="font-medium text-slate-900">{origin}</p>
+              <p className="text-xs text-slate-400">
+                {t("marketplace.merchant.table.origin")}
+              </p>
+            </div>
+            <ArrowRightIcon className="h-4 w-4 shrink-0 text-slate-300 rtl:rotate-180" />
+            <div>
+              <p className="font-medium text-slate-900">{destination}</p>
+              <p className="text-xs text-slate-400">
+                {t("marketplace.merchant.table.destination")}
+              </p>
+            </div>
+          </div>
+        </td>
+        <td className="px-5 py-4">
+          <StatusBadge status={order.status} />
+        </td>
+        <td className="px-5 py-4">
+          <p className="font-medium text-slate-900">{date}</p>
+          <p className="text-xs text-slate-400">{time}</p>
+        </td>
+        <td className="px-5 py-4 text-right rtl:text-left">
+          <Link
+            href={ROUTES.merchantOrder(String(order.orderId))}
+            onClick={() => stashMerchantOrder(order)}
+            className="cursor-pointer text-sm font-semibold text-violet-600 transition hover:text-violet-800"
+          >
+            {t("marketplace.merchant.table.viewDetails")}
+          </Link>
+        </td>
+      </tr>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -113,51 +194,27 @@ export function MerchantView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {pageRows.map((shipment) => (
-                <tr key={shipment.id} className="hover:bg-slate-50/60">
-                  <td className="px-5 py-4 font-semibold text-slate-900">
-                    #{shipment.id}
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <div>
-                        <p className="font-medium text-slate-900">
-                          {shipment.origin}
-                        </p>
-                        <p className="text-xs text-slate-400">
-                          {t("marketplace.merchant.table.origin")}
-                        </p>
-                      </div>
-                      <ArrowRightIcon className="h-4 w-4 shrink-0 text-slate-300 rtl:rotate-180" />
-                      <div>
-                        <p className="font-medium text-slate-900">
-                          {shipment.destination}
-                        </p>
-                        <p className="text-xs text-slate-400">
-                          {t("marketplace.merchant.table.destination")}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-5 py-4">
-                    <StatusBadge status={shipment.status} />
-                  </td>
-                  <td className="px-5 py-4">
-                    <p className="font-medium text-slate-900">
-                      {shipment.date}
-                    </p>
-                    <p className="text-xs text-slate-400">{shipment.time}</p>
-                  </td>
-                  <td className="px-5 py-4 text-right rtl:text-left">
-                    <Link
-                      href={ROUTES.merchantOrder(shipment.id)}
-                      className="cursor-pointer text-sm font-semibold text-violet-600 transition hover:text-violet-800"
-                    >
-                      {t("marketplace.merchant.table.viewDetails")}
-                    </Link>
+              {ordersLoading ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-5 py-8 text-center text-sm text-slate-500"
+                  >
+                    {t("marketplace.loading")}
                   </td>
                 </tr>
-              ))}
+              ) : orders.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-5 py-8 text-center text-sm text-slate-500"
+                  >
+                    {t("marketplace.empty")}
+                  </td>
+                </tr>
+              ) : (
+                orders.map(renderOrderRow)
+              )}
             </tbody>
           </table>
         </div>
@@ -165,38 +222,42 @@ export function MerchantView() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4">
           <p className="text-sm text-slate-500">
             {t("marketplace.merchant.table.showing", {
-              from: pageStart + 1,
-              to: Math.min(pageStart + PAGE_SIZE, DEMO_MERCHANT_ORDERS.length),
-              total: DEMO_MERCHANT_ORDERS.length,
+              from: total === 0 ? 0 : pageStart + 1,
+              to: pageEnd,
+              total,
             })}
+            {ordersFetching && !ordersLoading ? " …" : null}
           </p>
           <div className="flex items-center gap-1">
             <button
               type="button"
-              disabled={page === 1}
+              disabled={page <= 1 || ordersLoading}
               onClick={() => setPage((p) => p - 1)}
               aria-label={t("marketplace.merchant.table.previousPage")}
               className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" />
             </button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPage(p)}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                  p === page
-                    ? "bg-violet-600 text-white"
-                    : "text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
+            {totalPages > 0
+              ? Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    disabled={ordersLoading}
+                    onClick={() => setPage(p)}
+                    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                      p === page
+                        ? "bg-violet-600 text-white"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {p}
+                  </button>
+                ))
+              : null}
             <button
               type="button"
-              disabled={page === totalPages}
+              disabled={page >= totalPages || totalPages === 0 || ordersLoading}
               onClick={() => setPage((p) => p + 1)}
               aria-label={t("marketplace.merchant.table.nextPage")}
               className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"

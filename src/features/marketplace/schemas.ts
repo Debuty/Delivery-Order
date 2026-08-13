@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** Payload shape for POST /merchant/orders (matches server createOrderSchema). */
 export const createOrderFormSchema = z.object({
   pickupLatitude: z.number().min(-90).max(90),
   pickupLongitude: z.number().min(-180).max(180),
@@ -10,9 +11,21 @@ export const createOrderFormSchema = z.object({
   merchantOfferedPrice: z.number().positive(),
   orderDescription: z.string().trim().max(500).optional(),
   specialInstructions: z.string().trim().max(500).optional(),
+  /** Distance in km */
+  estimatedDistance: z.number().positive().optional(),
+  /** Duration in minutes */
+  estimatedDuration: z.number().int().positive().optional(),
 });
 
 export type CreateOrderFormValues = z.infer<typeof createOrderFormSchema>;
+
+/** UI coordinates until map picker is available. */
+export const PLACEHOLDER_COORDINATES = {
+  pickupLatitude: 0,
+  pickupLongitude: 0,
+  deliveryLatitude: 0,
+  deliveryLongitude: 0,
+} as const;
 
 export const postLoadFormSchema = z.object({
   pickupLocation: z.string().trim().min(1, "Pickup location is required.").max(255),
@@ -32,6 +45,27 @@ export const postLoadFormSchema = z.object({
 
 export type PostLoadFormValues = z.infer<typeof postLoadFormSchema>;
 
+/** Maps Post Load UI fields → create-order API body. */
+export function toCreateOrderPayload(
+  values: PostLoadFormValues,
+): CreateOrderFormValues {
+  const specialInstructions = values.specialInstructions?.trim();
+
+  return {
+    ...PLACEHOLDER_COORDINATES,
+    pickupAddress: values.pickupLocation,
+    deliveryAddress: values.dropoffLocation,
+    merchantOfferedPrice: values.merchantOfferedPrice,
+    orderDescription: values.description,
+    specialInstructions: specialInstructions
+      ? specialInstructions
+      : undefined,
+    estimatedDistance: values.estimatedDistance,
+    // Form collects hours; API/DB store minutes.
+    estimatedDuration: Math.round(values.estimatedDuration * 60),
+  };
+}
+
 export const placeBidFormSchema = z.object({
   deliveryNotes: z.string().trim().max(500).optional(),
 });
@@ -42,7 +76,7 @@ export const courierPlaceBidFormSchema = z.object({
   bidAmount: z
     .number({ message: "Bid amount is required." })
     .positive("Bid amount must be greater than 0."),
-  eta: z.string().trim().min(1, "ETA is required."),
+  deliveryNotes: z.string().trim().max(500).optional(),
 });
 
 export type CourierPlaceBidFormValues = z.infer<typeof courierPlaceBidFormSchema>;

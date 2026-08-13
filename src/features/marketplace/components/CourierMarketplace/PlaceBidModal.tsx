@@ -3,12 +3,12 @@
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useTranslation } from "react-i18next";
 import { PlaceBidForm } from "@/features/marketplace/components/CourierMarketplace/PlaceBidForm";
-import type { DemoCourierOrder } from "@/features/marketplace/components/CourierMarketplace/types";
+import type { DriverOrder } from "@/features/marketplace/types";
 import { CloseIcon } from "@/shared/icons";
 
 type PlaceBidModalProps = {
   open: boolean;
-  order: DemoCourierOrder | null;
+  order: DriverOrder | null;
   onClose: () => void;
 };
 

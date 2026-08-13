@@ -135,9 +135,10 @@
         "moreActions": "المزيد من الإجراءات",
         "pickup": "الاستلام",
         "delivery": "التسليم",
-        "cargoType": "نوع الحمولة",
-        "weight": "الوزن",
-        "lbs": "رطل",
+        "description": "الوصف",
+        "distance": "المسافة",
+        "km": "كم",
+        "etaMinutes": "{{count}} دقيقة",
         "routePreview": "معاينة المسار",
         "marketInsightTitle": "رؤية السوق",
         "marketInsightBody": "عرضك {{offered}} {{direction}} بنسبة {{percent}}% من متوسط السوق الحالي {{average}}. العروض التنافسية عادة تكون قريبة من المتوسط.",
@@ -148,16 +149,40 @@
         "sortBids": "ترتيب العروض",
         "noBids": "لا توجد عروض مناديب لهذا الطلب بعد.",
         "recommended": "موصى به",
+        "carrier": "مندوب",
+        "bidStatus": "الحالة: {{status}}",
         "deliveries": "{{count}} توصيلة",
         "eta": "الوصول المتوقع",
         "etaDays": "{{count}} يوم",
         "bidAmount": "قيمة العرض",
         "acceptBid": "قبول العرض",
         "accepted": "تم القبول",
+        "agreedPrice": "السعر المتفق عليه",
+        "assignedAt": "وقت الإسناد",
+        "carrierNotes": "ملاحظات المندوب",
+        "assigned": {
+          "title": "الإسناد",
+          "eyebrow": "موكل حاليًا إلى",
+          "headline": "{{name}}",
+          "waitingPickup": "تم قبول العرض — بانتظار استلام المندوب للشحنة.",
+          "waitingPickupHint": "تم اختيار المندوب، لكن الشحنة لم تبدأ الحركة بعد.",
+          "inTransit": "المندوب يقوم بتوصيل هذا الطلب حاليًا.",
+          "completed": "تم توصيل هذا الطلب بنجاح.",
+          "cancelled": "تم إلغاء هذا الطلب بعد الإسناد.",
+          "cancelledBody": "الإسناد لم يعد نشطًا لأن الطلب أُلغي.",
+          "missingCarrier": "الطلب مُسند، لكن تفاصيل المندوب غير متاحة حاليًا."
+        },
+        "progress": {
+          "title": "تقدّم التوصيل",
+          "current": "الحالة الحالية",
+          "assigned": "تم إسناد المندوب",
+          "inTransit": "قيد التوصيل",
+          "delivered": "تم التسليم"
+        },
         "viewOlderBids": "عرض العروض الأقدم",
         "hideOlderBids": "إخفاء العروض الأقدم",
         "notFoundTitle": "الطلب غير موجود",
-        "notFoundBody": "لم نتمكن من العثور على الطلب #{{orderId}} في بيانات العرض التجريبي.",
+        "notFoundBody": "افتح هذا الطلب من قائمة الشحنات حتى يمكن تحميل تفاصيله.",
         "backToOrders": "العودة إلى الطلبات"
       }
     },
@@ -212,6 +237,11 @@
         "pickup": "الاستلام",
         "delivery": "التسليم",
         "lbs": "رطل",
+        "km": "كم",
+        "etaMinutes": "{{count}} دقيقة",
+        "bidCount": "{{count}} عروض",
+        "noDescription": "لا يوجد وصف",
+        "openForBids": "متاح للمزايدة",
         "hoursRemaining": "متبقي {{count}} ساعة",
         "badges": {
           "active_bid": "عرض نشط",
@@ -227,8 +257,11 @@
         "orderSummary": "ملخص الطلب",
         "summaryLine": "طلب #{{id}}: من {{from}} إلى {{to}}",
         "bidAmount": "قيمة العرض ($)",
-        "lowBidHint": "أقل عرض حالياً {{low}}. يُفضّل المزايدة بـ {{suggest}} أو أقل.",
+        "lowBidHint": "عرض التاجر {{low}}. يُفضّل المزايدة بـ {{suggest}} أو أقل.",
+        "deliveryNotes": "ملاحظات التوصيل",
+        "deliveryNotesPlaceholder": "ملاحظة اختيارية للتاجر عن الاستلام أو التوقيت أو التعامل مع الشحنة...",
         "eta": "وقت الوصول المتوقع",
+        "etaDisabled": "وقت الوصول غير متاح مؤقتًا.",
         "submit": "إرسال العرض",
         "cancel": "إلغاء",
         "verifiedNote": "تم التحقق مسبقاً من بيانات المندوب لهذا المسار."
@@ -238,8 +271,8 @@
         "subtitle": "راقب وأدر عروضك النشطة على طلبات الشحن.",
         "tabs": {
           "all": "كل العروض",
-          "active": "نشطة",
-          "completed": "مكتملة"
+          "accepted": "مقبول",
+          "rejected": "مرفوض"
         },
         "statuses": {
           "pending": "قيد الانتظار",
@@ -249,6 +282,10 @@
         "pickup": "الاستلام",
         "delivery": "التسليم",
         "cargo": "الحمولة",
+        "notes": "الملاحظات",
+        "noNotes": "لا توجد ملاحظات توصيل",
+        "orderId": "طلب #{{id}}",
+        "merchantOffer": "عرض التاجر",
         "date": "التاريخ",
         "priceLabels": {
           "yourBid": "عرضك",
@@ -256,6 +293,8 @@
         },
         "actions": {
           "viewOrder": "عرض الطلب",
+          "viewDetails": "عرض التفاصيل",
+          "updateStatus": "تحديث الحالة",
           "confirmLoad": "تأكيد الحمولة",
           "viewHistory": "عرض السجل"
         },

@@ -1,28 +1,37 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import type { DemoMerchantOrder } from "@/features/marketplace/components/MerchantOrderDetails/types";
 import { StatusBadge } from "@/features/marketplace/components/StatusBadge";
+import type { Order } from "@/features/marketplace/types";
 import { EllipsisVerticalIcon, LocationIcon } from "@/shared/icons";
 
 type OrderDetailsCardProps = {
-  order: DemoMerchantOrder;
+  order: Order;
 };
 
+function formatShortDate(iso: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
 export function OrderDetailsCard({ order }: OrderDetailsCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isBiddingOpen = order.status === "pending";
+  const createdLabel = formatShortDate(order.createdAt, i18n.language);
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            #{order.id}
+            #{order.orderId}
           </h2>
           <div className="mt-2">
             <StatusBadge
-              status={order.status === "pending" ? "pending" : order.status}
+              status={order.status}
               label={
                 isBiddingOpen
                   ? t("marketplace.merchant.orderDetails.biddingOpen")
@@ -52,9 +61,9 @@ export function OrderDetailsCard({ order }: OrderDetailsCardProps) {
             {t("marketplace.merchant.orderDetails.pickup")}
           </p>
           <p className="mt-0.5 text-base font-semibold text-slate-900">
-            {order.origin}
+            {order.pickupAddress?.trim() || "—"}
           </p>
-          <p className="text-sm text-slate-500">{order.pickupDate}</p>
+          <p className="text-sm text-slate-500">{createdLabel}</p>
         </div>
 
         <div className="relative">
@@ -63,28 +72,35 @@ export function OrderDetailsCard({ order }: OrderDetailsCardProps) {
             {t("marketplace.merchant.orderDetails.delivery")}
           </p>
           <p className="mt-0.5 text-base font-semibold text-slate-900">
-            {order.destination}
+            {order.deliveryAddress?.trim() || "—"}
           </p>
-          <p className="text-sm text-slate-500">{order.deliveryDate}</p>
+          <p className="text-sm text-slate-500">
+            {order.estimatedDuration != null
+              ? t("marketplace.merchant.orderDetails.etaMinutes", {
+                  count: order.estimatedDuration,
+                })
+              : createdLabel}
+          </p>
         </div>
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-            {t("marketplace.merchant.orderDetails.cargoType")}
+            {t("marketplace.merchant.orderDetails.description")}
           </p>
           <p className="mt-1 text-sm font-semibold text-slate-900">
-            {order.cargoType}
+            {order.orderDescription?.trim() || "—"}
           </p>
         </div>
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-            {t("marketplace.merchant.orderDetails.weight")}
+            {t("marketplace.merchant.orderDetails.distance")}
           </p>
           <p className="mt-1 text-sm font-semibold text-slate-900">
-            {order.weightLbs.toLocaleString()}{" "}
-            {t("marketplace.merchant.orderDetails.lbs")}
+            {order.estimatedDistance != null
+              ? `${order.estimatedDistance.toLocaleString()} ${t("marketplace.merchant.orderDetails.km")}`
+              : "—"}
           </p>
         </div>
       </div>

@@ -1,20 +1,20 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import type { DemoMerchantOrder } from "@/features/marketplace/components/MerchantOrderDetails/types";
+import type { Order } from "@/features/marketplace/types";
 import { InfoIcon } from "@/shared/icons";
 
 type MarketInsightCardProps = {
-  order: DemoMerchantOrder;
+  order: Order;
 };
 
 export function MarketInsightCard({ order }: MarketInsightCardProps) {
   const { t } = useTranslation();
-  const diff = order.marketAverage - order.merchantOfferedPrice;
+  const marketAverage = order.systemFairPrice;
+  const offered = order.merchantOfferedPrice;
+  const diff = marketAverage - offered;
   const percent =
-    order.marketAverage > 0
-      ? Math.round((Math.abs(diff) / order.marketAverage) * 100)
-      : 0;
+    marketAverage > 0 ? Math.round((Math.abs(diff) / marketAverage) * 100) : 0;
 
   return (
     <section className="flex gap-3 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-4 text-sm text-violet-900">
@@ -25,8 +25,8 @@ export function MarketInsightCard({ order }: MarketInsightCardProps) {
         </p>
         <p className="mt-1 leading-relaxed text-violet-800/90">
           {t("marketplace.merchant.orderDetails.marketInsightBody", {
-            offered: `$${order.merchantOfferedPrice.toLocaleString()}`,
-            average: `$${order.marketAverage.toLocaleString()}`,
+            offered: `$${offered.toLocaleString()}`,
+            average: `$${marketAverage.toLocaleString()}`,
             percent,
             direction:
               diff > 0

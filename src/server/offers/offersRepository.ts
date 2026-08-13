@@ -1,5 +1,4 @@
 import "server-only";
-import sql from "mssql";
 import { getDb } from "@/lib/db";
 import {
   buildPaginationMeta,
@@ -72,42 +71,59 @@ function mapAssignmentRow(row: Record<string, unknown>): AssignmentRecord {
 
 export async function listMerchantBids(
   merchantId: number,
-  options: { page: number; pageSize: number },
+  options: { orderId?: number; page: number; pageSize: number },
 ): Promise<{ data: OfferRecord[]; meta: PaginationMeta }> {
-  const pool = await getDb().sqlServer.getPool();
+  const pool = getDb().postgres.getPool();
   const { offset, limit } = paginationOffset(options.page, options.pageSize);
 
-  const countResult = await pool
-    .request()
-    .input("merchantId", sql.Int, merchantId)
-    .query(`
-      SELECT COUNT(*) AS Total
-      FROM dbo.Offers f
-      INNER JOIN dbo.Orders o ON o.OrderID = f.OrderID
-      WHERE o.MerchantID = @merchantId
-    `);
-  const total = Number(countResult.recordset[0]?.Total ?? 0);
+  const countParams: unknown[] = [merchantId];
+  let countSql = `
+      SELECT COUNT(*)::int AS "Total"
+      FROM "Offers" f
+      WHERE EXISTS (
+        SELECT 1
+        FROM "Orders" o
+        WHERE o."OrderID" = f."OrderID" AND o."MerchantID" = $1
+      )
+    `;
 
-  const listResult = await pool
-    .request()
-    .input("merchantId", sql.Int, merchantId)
-    .input("offset", sql.Int, offset)
-    .input("limit", sql.Int, limit)
-    .query(`
+  if (options.orderId !== undefined) {
+    countParams.push(options.orderId);
+    countSql += ` AND f."OrderID" = $2`;
+  }
+
+  const countResult = await pool.query(countSql, countParams);
+  const total = Number(countResult.rows[0]?.Total ?? 0);
+
+  const listParams: unknown[] = [merchantId];
+  let listSql = `
       SELECT
-        f.OfferID, f.OrderID, f.DriverID, f.ProposedPrice, f.Status, f.DeliveryNotes, f.CreatedDate,
-        u.FullName AS DriverName,
-        o.MerchantOfferedPrice, o.Status AS OrderStatus
-      FROM dbo.Offers f
-      INNER JOIN dbo.Orders o ON o.OrderID = f.OrderID
-      INNER JOIN dbo.Users u ON u.UserID = f.DriverID
-      WHERE o.MerchantID = @merchantId
-      ORDER BY f.CreatedDate DESC
-      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
-    `);
+        f."OfferID", f."OrderID", f."DriverID", f."ProposedPrice", f."Status", f."DeliveryNotes", f."CreatedDate",
+        u."FullName" AS "DriverName"
+      FROM "Offers" f
+      INNER JOIN "Users" u ON u."UserID" = f."DriverID"
+      WHERE EXISTS (
+        SELECT 1
+        FROM "Orders" o
+        WHERE o."OrderID" = f."OrderID" AND o."MerchantID" = $1
+      )
+    `;
+
+  if (options.orderId !== undefined) {
+    listParams.push(options.orderId);
+    listSql += ` AND f."OrderID" = $${listParams.length}`;
+  }
+
+  listParams.push(offset, limit);
+  listSql += `
+      ORDER BY f."CreatedDate" DESC
+      OFFSET $${listParams.length - 1} LIMIT $${listParams.length}
+    `;
+
+  const listResult = await pool.query(listSql, listParams);
 
   return {
-    data: listResult.recordset.map((row) =>
+    data: listResult.rows.map((row) =>
       mapOfferRow(row as Record<string, unknown>),
     ),
     meta: buildPaginationMeta(options.page, options.pageSize, total),
@@ -118,35 +134,33 @@ export async function listDriverBids(
   driverId: number,
   options: { page: number; pageSize: number },
 ): Promise<{ data: OfferRecord[]; meta: PaginationMeta }> {
-  const pool = await getDb().sqlServer.getPool();
+  const pool = getDb().postgres.getPool();
   const { offset, limit } = paginationOffset(options.page, options.pageSize);
 
-  const countResult = await pool
-    .request()
-    .input("driverId", sql.Int, driverId)
-    .query(`SELECT COUNT(*) AS Total FROM dbo.Offers WHERE DriverID = @driverId`);
-  const total = Number(countResult.recordset[0]?.Total ?? 0);
+  const countResult = await pool.query(
+    `SELECT COUNT(*)::int AS "Total" FROM "Offers" WHERE "DriverID" = $1`,
+    [driverId],
+  );
+  const total = Number(countResult.rows[0]?.Total ?? 0);
 
-  const listResult = await pool
-    .request()
-    .input("driverId", sql.Int, driverId)
-    .input("offset", sql.Int, offset)
-    .input("limit", sql.Int, limit)
-    .query(`
+  const listResult = await pool.query(
+    `
       SELECT
-        f.OfferID, f.OrderID, f.DriverID, f.ProposedPrice, f.Status, f.DeliveryNotes, f.CreatedDate,
-        u.FullName AS DriverName,
-        o.MerchantOfferedPrice, o.Status AS OrderStatus
-      FROM dbo.Offers f
-      INNER JOIN dbo.Users u ON u.UserID = f.DriverID
-      INNER JOIN dbo.Orders o ON o.OrderID = f.OrderID
-      WHERE f.DriverID = @driverId
-      ORDER BY f.CreatedDate DESC
-      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
-    `);
+        f."OfferID", f."OrderID", f."DriverID", f."ProposedPrice", f."Status", f."DeliveryNotes", f."CreatedDate",
+        u."FullName" AS "DriverName",
+        o."MerchantOfferedPrice"
+      FROM "Offers" f
+      INNER JOIN "Users" u ON u."UserID" = f."DriverID"
+      INNER JOIN "Orders" o ON o."OrderID" = f."OrderID"
+      WHERE f."DriverID" = $1
+      ORDER BY f."CreatedDate" DESC
+      OFFSET $2 LIMIT $3
+    `,
+    [driverId, offset, limit],
+  );
 
   return {
-    data: listResult.recordset.map((row) =>
+    data: listResult.rows.map((row) =>
       mapOfferRow(row as Record<string, unknown>),
     ),
     meta: buildPaginationMeta(options.page, options.pageSize, total),
@@ -157,23 +171,22 @@ export async function findOfferForMerchant(
   offerId: number,
   merchantId: number,
 ): Promise<OfferRecord | null> {
-  const pool = await getDb().sqlServer.getPool();
-  const result = await pool
-    .request()
-    .input("offerId", sql.Int, offerId)
-    .input("merchantId", sql.Int, merchantId)
-    .query(`
+  const pool = getDb().postgres.getPool();
+  const result = await pool.query(
+    `
       SELECT
-        f.OfferID, f.OrderID, f.DriverID, f.ProposedPrice, f.Status, f.DeliveryNotes, f.CreatedDate,
-        u.FullName AS DriverName,
-        o.MerchantOfferedPrice, o.Status AS OrderStatus
-      FROM dbo.Offers f
-      INNER JOIN dbo.Orders o ON o.OrderID = f.OrderID
-      INNER JOIN dbo.Users u ON u.UserID = f.DriverID
-      WHERE f.OfferID = @offerId AND o.MerchantID = @merchantId
-    `);
+        f."OfferID", f."OrderID", f."DriverID", f."ProposedPrice", f."Status", f."DeliveryNotes", f."CreatedDate",
+        u."FullName" AS "DriverName",
+        o."MerchantOfferedPrice", o."Status" AS "OrderStatus"
+      FROM "Offers" f
+      INNER JOIN "Orders" o ON o."OrderID" = f."OrderID"
+      INNER JOIN "Users" u ON u."UserID" = f."DriverID"
+      WHERE f."OfferID" = $1 AND o."MerchantID" = $2
+    `,
+    [offerId, merchantId],
+  );
 
-  const row = result.recordset[0];
+  const row = result.rows[0];
   return row ? mapOfferRow(row as Record<string, unknown>) : null;
 }
 
@@ -181,37 +194,36 @@ export async function findOfferForDriver(
   offerId: number,
   driverId: number,
 ): Promise<DriverBidDetail | null> {
-  const pool = await getDb().sqlServer.getPool();
-  const offerResult = await pool
-    .request()
-    .input("offerId", sql.Int, offerId)
-    .input("driverId", sql.Int, driverId)
-    .query(`
+  const pool = getDb().postgres.getPool();
+  const offerResult = await pool.query(
+    `
       SELECT
-        f.OfferID, f.OrderID, f.DriverID, f.ProposedPrice, f.Status, f.DeliveryNotes, f.CreatedDate,
-        u.FullName AS DriverName
-      FROM dbo.Offers f
-      INNER JOIN dbo.Users u ON u.UserID = f.DriverID
-      WHERE f.OfferID = @offerId AND f.DriverID = @driverId
-    `);
+        f."OfferID", f."OrderID", f."DriverID", f."ProposedPrice", f."Status", f."DeliveryNotes", f."CreatedDate",
+        u."FullName" AS "DriverName"
+      FROM "Offers" f
+      INNER JOIN "Users" u ON u."UserID" = f."DriverID"
+      WHERE f."OfferID" = $1 AND f."DriverID" = $2
+    `,
+    [offerId, driverId],
+  );
 
-  const offerRow = offerResult.recordset[0];
+  const offerRow = offerResult.rows[0];
   if (!offerRow) return null;
 
   const order = await findOrderById(Number(offerRow.OrderID));
   if (!order) return null;
 
-  const assignmentResult = await pool
-    .request()
-    .input("offerId", sql.Int, offerId)
-    .query(`
-      SELECT AssignmentID, OrderID, OfferID, DriverID, AgreedPrice, Status,
-             PickupTime, DeliveryTime, CurrentLatitude, CurrentLongitude, CreatedDate
-      FROM dbo.OrderAssignments
-      WHERE OfferID = @offerId
-    `);
+  const assignmentResult = await pool.query(
+    `
+      SELECT "AssignmentID", "OrderID", "OfferID", "DriverID", "AgreedPrice", "Status",
+             "PickupTime", "DeliveryTime", "CurrentLatitude", "CurrentLongitude", "CreatedDate"
+      FROM "OrderAssignments"
+      WHERE "OfferID" = $1
+    `,
+    [offerId],
+  );
 
-  const assignmentRow = assignmentResult.recordset[0];
+  const assignmentRow = assignmentResult.rows[0];
 
   return {
     ...mapOfferRow(offerRow as Record<string, unknown>),
@@ -235,21 +247,18 @@ export async function createOffer(
     throw new OfferError("INVALID_STATE", "Only pending orders accept bids.");
   }
 
-  const pool = await getDb().sqlServer.getPool();
+  const pool = getDb().postgres.getPool();
   try {
-    const result = await pool
-      .request()
-      .input("orderId", sql.Int, orderId)
-      .input("driverId", sql.Int, driverId)
-      .input("proposedPrice", sql.Decimal(10, 2), order.merchantOfferedPrice)
-      .input("deliveryNotes", sql.NVarChar(500), input.deliveryNotes ?? null)
-      .query(`
-        INSERT INTO dbo.Offers (OrderID, DriverID, ProposedPrice, DeliveryNotes, Status)
-        OUTPUT INSERTED.OfferID
-        VALUES (@orderId, @driverId, @proposedPrice, @deliveryNotes, 'pending')
-      `);
+    const result = await pool.query<{ OfferID: number }>(
+      `
+        INSERT INTO "Offers" ("OrderID", "DriverID", "ProposedPrice", "DeliveryNotes", "Status")
+        VALUES ($1, $2, $3, $4, 'pending')
+        RETURNING "OfferID"
+      `,
+      [orderId, driverId, input.proposedPrice, input.deliveryNotes ?? null],
+    );
 
-    const offerId = Number(result.recordset[0].OfferID);
+    const offerId = Number(result.rows[0].OfferID);
     const detail = await findOfferForDriver(offerId, driverId);
     if (!detail) throw new Error("Failed to load created offer");
     return detail;
@@ -272,8 +281,12 @@ export class OfferError extends Error {
 }
 
 function isUniqueViolation(err: unknown): boolean {
-  const e = err as { number?: number };
-  return e?.number === 2627 || e?.number === 2601;
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code: string }).code === "23505"
+  );
 }
 
 export async function acceptOffer(
@@ -281,22 +294,20 @@ export async function acceptOffer(
   orderId: number,
   offerId: number,
 ): Promise<{ order: OrderRecord; assignment: AssignmentRecord; offer: OfferRecord }> {
-  const pool = await getDb().sqlServer.getPool();
-  const tx = new sql.Transaction(pool);
-  await tx.begin();
+  const assignment = await getDb().postgres.withTransaction(async (client) => {
+    const orderResult = await client.query<{
+      OrderID: number;
+      Status: string;
+      MerchantID: number;
+    }>(
+      `
+        SELECT "OrderID", "Status", "MerchantID" FROM "Orders"
+        WHERE "OrderID" = $1 AND "MerchantID" = $2
+      `,
+      [orderId, merchantId],
+    );
 
-  try {
-    const orderResult = await new sql.Request(tx)
-      .input("orderId", sql.Int, orderId)
-      .input("merchantId", sql.Int, merchantId)
-      .query(`
-        SELECT OrderID, Status, MerchantID FROM dbo.Orders
-        WHERE OrderID = @orderId AND MerchantID = @merchantId
-      `);
-
-    const orderRow = orderResult.recordset[0] as
-      | { OrderID: number; Status: string; MerchantID: number }
-      | undefined;
+    const orderRow = orderResult.rows[0];
     if (!orderRow) {
       throw new OfferError("NOT_FOUND", "Order not found.");
     }
@@ -304,24 +315,22 @@ export async function acceptOffer(
       throw new OfferError("INVALID_STATE", "Only pending orders can accept bids.");
     }
 
-    const offerResult = await new sql.Request(tx)
-      .input("offerId", sql.Int, offerId)
-      .input("orderId", sql.Int, orderId)
-      .query(`
-        SELECT OfferID, OrderID, DriverID, ProposedPrice, Status
-        FROM dbo.Offers
-        WHERE OfferID = @offerId AND OrderID = @orderId
-      `);
+    const offerResult = await client.query<{
+      OfferID: number;
+      OrderID: number;
+      DriverID: number;
+      ProposedPrice: string | number;
+      Status: string;
+    }>(
+      `
+        SELECT "OfferID", "OrderID", "DriverID", "ProposedPrice", "Status"
+        FROM "Offers"
+        WHERE "OfferID" = $1 AND "OrderID" = $2
+      `,
+      [offerId, orderId],
+    );
 
-    const offerRow = offerResult.recordset[0] as
-      | {
-          OfferID: number;
-          OrderID: number;
-          DriverID: number;
-          ProposedPrice: number;
-          Status: string;
-        }
-      | undefined;
+    const offerRow = offerResult.rows[0];
     if (!offerRow) {
       throw new OfferError("NOT_FOUND", "Bid not found.");
     }
@@ -329,31 +338,34 @@ export async function acceptOffer(
       throw new OfferError("INVALID_STATE", "Only pending bids can be accepted.");
     }
 
-    await new sql.Request(tx)
-      .input("offerId", sql.Int, offerId)
-      .input("orderId", sql.Int, orderId)
-      .query(`
-        UPDATE dbo.Offers SET Status = 'accepted', UpdatedDate = GETUTCDATE()
-        WHERE OfferID = @offerId;
-        UPDATE dbo.Offers SET Status = 'rejected', UpdatedDate = GETUTCDATE()
-        WHERE OrderID = @orderId AND OfferID <> @offerId AND Status = 'pending';
-      `);
+    await client.query(
+      `
+        UPDATE "Offers" SET "Status" = 'accepted', "UpdatedDate" = NOW()
+        WHERE "OfferID" = $1
+      `,
+      [offerId],
+    );
+    await client.query(
+      `
+        UPDATE "Offers" SET "Status" = 'rejected', "UpdatedDate" = NOW()
+        WHERE "OrderID" = $1 AND "OfferID" <> $2 AND "Status" = 'pending'
+      `,
+      [orderId, offerId],
+    );
 
-    const assignmentInsert = await new sql.Request(tx)
-      .input("orderId", sql.Int, orderId)
-      .input("offerId", sql.Int, offerId)
-      .input("driverId", sql.Int, offerRow.DriverID)
-      .input("agreedPrice", sql.Decimal(10, 2), offerRow.ProposedPrice)
-      .query(`
-        INSERT INTO dbo.OrderAssignments (OrderID, OfferID, DriverID, AgreedPrice, Status)
-        OUTPUT INSERTED.AssignmentID, INSERTED.OrderID, INSERTED.OfferID, INSERTED.DriverID,
-               INSERTED.AgreedPrice, INSERTED.Status, INSERTED.PickupTime, INSERTED.DeliveryTime,
-               INSERTED.CurrentLatitude, INSERTED.CurrentLongitude, INSERTED.CreatedDate
-        VALUES (@orderId, @offerId, @driverId, @agreedPrice, 'assigned')
-      `);
+    const assignmentInsert = await client.query(
+      `
+        INSERT INTO "OrderAssignments" ("OrderID", "OfferID", "DriverID", "AgreedPrice", "Status")
+        VALUES ($1, $2, $3, $4, 'assigned')
+        RETURNING "AssignmentID", "OrderID", "OfferID", "DriverID",
+                  "AgreedPrice", "Status", "PickupTime", "DeliveryTime",
+                  "CurrentLatitude", "CurrentLongitude", "CreatedDate"
+      `,
+      [orderId, offerId, offerRow.DriverID, offerRow.ProposedPrice],
+    );
 
-    await updateOrderStatus(tx, orderId, "accepted");
-    await insertOrderStatusHistory(tx, {
+    await updateOrderStatus(client, orderId, "accepted");
+    await insertOrderStatusHistory(client, {
       orderId,
       previousStatus: "pending",
       newStatus: "accepted",
@@ -361,19 +373,15 @@ export async function acceptOffer(
       notes: `Bid ${offerId} accepted`,
     });
 
-    await tx.commit();
-
-    const assignment = mapAssignmentRow(
-      assignmentInsert.recordset[0] as Record<string, unknown>,
+    return mapAssignmentRow(
+      assignmentInsert.rows[0] as Record<string, unknown>,
     );
-    const order = await findOrderById(orderId);
-    const offer = await findOfferForMerchant(offerId, merchantId);
+  });
 
-    if (!order || !offer) throw new Error("Failed to load accepted bid result");
+  const order = await findOrderById(orderId);
+  const offer = await findOfferForMerchant(offerId, merchantId);
 
-    return { order, assignment, offer };
-  } catch (err) {
-    await tx.rollback();
-    throw err;
-  }
+  if (!order || !offer) throw new Error("Failed to load accepted bid result");
+
+  return { order, assignment, offer };
 }

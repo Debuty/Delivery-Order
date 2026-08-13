@@ -34,8 +34,11 @@ yarn-error.log*
 .env*
 !.env.example
 
-# local auth user store (dev — replace with SQL Server in production)
+# local auth user store (dev)
 /data/
+
+# database DDL / schema scripts (kept local only)
+/docs/database/
 
 # local AI/assistant guidance (private working notes)
 /AGENTS.md

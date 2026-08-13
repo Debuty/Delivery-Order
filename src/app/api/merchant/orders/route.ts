@@ -27,17 +27,18 @@ export async function GET(request: Request) {
       page: params.get("page") ?? undefined,
       pageSize: params.get("pageSize") ?? undefined,
     });
+    
     const statusRaw = params.get("status");
     const status = statusRaw
       ? orderStatusSchema.parse(statusRaw)
       : undefined;
-
+    
     const result = await listMerchantOrders(parseUserId(session), {
       status: status as DbOrderStatus | undefined,
       page: pagination.page,
       pageSize: pagination.pageSize,
     });
-
+ 
     return NextResponse.json(result);
   } catch (e) {
     if (e instanceof ZodError) return validationErrorResponse(e);

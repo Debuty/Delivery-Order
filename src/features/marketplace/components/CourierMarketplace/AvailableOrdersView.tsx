@@ -2,56 +2,116 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useDriverOrdersQuery } from "@/features/marketplace/api/marketplaceApi";
 import { AvailableOrderCard } from "@/features/marketplace/components/CourierMarketplace/AvailableOrderCard";
 import { PlaceBidModal } from "@/features/marketplace/components/CourierMarketplace/PlaceBidModal";
-import { DEMO_COURIER_ORDERS } from "@/features/marketplace/data/demoCourierOrders";
-import { ChevronDownIcon, FilterIcon } from "@/shared/icons";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from "@/shared/icons";
+
+const PAGE_SIZE = 9;
 
 export function AvailableOrdersView() {
   const { t } = useTranslation();
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+
+  const { data, isLoading, isFetching } = useDriverOrdersQuery({
+    page,
+    pageSize: PAGE_SIZE,
+  });
+
+  const orders = data?.data ?? [];
+  const meta = data?.meta;
+  const total = meta?.total ?? 0;
+  const totalPages = meta?.totalPages ?? 0;
+  const pageStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE;
+  const pageEnd = Math.min(pageStart + orders.length, total);
 
   const selectedOrder =
-    DEMO_COURIER_ORDERS.find((order) => order.id === selectedOrderId) ?? null;
+    orders.find((order) => order.orderId === selectedOrderId) ?? null;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            {t("marketplace.courier.marketplace.title")}
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            {t("marketplace.courier.marketplace.subtitle")}
-          </p>
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+          {t("marketplace.courier.marketplace.title")}
+        </h2>
+        <p className="mt-1 text-sm text-slate-500">
+          {t("marketplace.courier.marketplace.subtitle")}
+        </p>
+      </div>
+
+      {isLoading ? (
+        <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-12 text-center text-sm text-slate-500">
+          {t("marketplace.loading")}
         </div>
-        <div className="flex items-center gap-2">
+      ) : orders.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-12 text-center text-sm text-slate-500">
+          {t("marketplace.empty")}
+        </div>
+      ) : (
+        <section className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6 lg:grid-cols-3 lg:gap-6">
+          {orders.map((order) => (
+            <AvailableOrderCard
+              key={order.orderId}
+              order={order}
+              onPlaceBid={setSelectedOrderId}
+            />
+          ))}
+        </section>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">
+          {t("marketplace.merchant.table.showing", {
+            from: total === 0 ? 0 : pageStart + 1,
+            to: pageEnd,
+            total,
+          })}
+          {isFetching && !isLoading ? " …" : null}
+        </p>
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+            disabled={page <= 1 || isLoading}
+            onClick={() => setPage((current) => current - 1)}
+            aria-label={t("marketplace.merchant.table.previousPage")}
+            className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <FilterIcon className="h-4 w-4" />
-            {t("marketplace.courier.marketplace.filter")}
+            <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" />
           </button>
+          {totalPages > 0
+            ? Array.from({ length: totalPages }, (_, index) => index + 1).map(
+                (pageNumber) => (
+                  <button
+                    key={pageNumber}
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => setPage(pageNumber)}
+                    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                      pageNumber === page
+                        ? "bg-violet-600 text-white"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {pageNumber}
+                  </button>
+                ),
+              )
+            : null}
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+            disabled={page >= totalPages || totalPages === 0 || isLoading}
+            onClick={() => setPage((current) => current + 1)}
+            aria-label={t("marketplace.merchant.table.nextPage")}
+            className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {t("marketplace.courier.marketplace.newest")}
-            <ChevronDownIcon className="h-4 w-4" />
+            <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" />
           </button>
         </div>
       </div>
-
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6 lg:grid-cols-3 lg:gap-6">
-        {DEMO_COURIER_ORDERS.map((order) => (
-          <AvailableOrderCard
-            key={order.id}
-            order={order}
-            onPlaceBid={setSelectedOrderId}
-          />
-        ))}
-      </section>
 
       <PlaceBidModal
         open={selectedOrder !== null}

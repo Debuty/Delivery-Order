@@ -13,25 +13,21 @@ Team and AI contribution standards are documented in:
 
 Secrets stay out of git. Only `.env.example` is committed (placeholders, no real passwords).
 
-```bash
-npm run setup:env   # creates .env.local from .env.example 
-```
-
-Edit `.env.local` and set at least:
+Copy `.env.example` to `.env.local` manually, then edit values.
 
 | Variable | Description |
 |----------|-------------|
 | `JWT_SECRET` | Random string, 32+ characters (server-only) |
-| `DB_SERVER` | SQL Server host, e.g. `localhost\\SQLEXPRESS` |
-| `DB_NAME` | Database name, e.g. `DeliveryApp` |
-| `DB_USER` | SQL login for the app |
-| `DB_PASSWORD` | Password for that SQL login |
+| `DATABASE_URL` | Neon pooled Postgres connection string (`postgresql://...`) |
 
 Generate a dev JWT secret:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
+
+Apply the database schema once per Neon database by running
+`docs/database/delivery-marketplace-schema.postgres.sql` in the Neon SQL Editor.
 
 **Production:** inject the same variable names via your host (Vercel, Azure, etc.) or a secret manager — do not deploy `.env.local`.
 

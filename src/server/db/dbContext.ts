@@ -1,16 +1,18 @@
 import "server-only";
-import type sql from "mssql";
-import { getSqlServerPool } from "@/server/db/sqlServerPool";
+import type { Pool, PoolClient } from "pg";
+import { getPostgresPool, withTransaction } from "@/server/db/postgresPool";
 
 export type DbContext = {
-  sqlServer: {
-    getPool: () => Promise<sql.ConnectionPool>;
+  postgres: {
+    getPool: () => Pool;
+    withTransaction: <T>(fn: (client: PoolClient) => Promise<T>) => Promise<T>;
   };
 };
 
 const defaultContext: DbContext = {
-  sqlServer: {
-    getPool: getSqlServerPool,
+  postgres: {
+    getPool: getPostgresPool,
+    withTransaction,
   },
 };
 

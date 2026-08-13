@@ -43,12 +43,13 @@ export function CourierView() {
   const bids = bidsRes?.data ?? [];
   const detail = detailRes?.data;
 
-  async function handlePlaceBid(orderId: number) {
+  async function handlePlaceBid(orderId: number, proposedPrice: number) {
     setError(null);
     setMessage(null);
     try {
       await placeBid({
         orderId,
+        proposedPrice,
         deliveryNotes: notes.trim() || undefined,
       }).unwrap();
       setMessage(t("marketplace.courier.bidPlaced"));
@@ -134,7 +135,9 @@ export function CourierView() {
                   <button
                     type="button"
                     disabled={placing}
-                    onClick={() => void handlePlaceBid(order.orderId)}
+                    onClick={() =>
+                      void handlePlaceBid(order.orderId, order.merchantOfferedPrice)
+                    }
                     className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                   >
                     {t("marketplace.courier.placeBid.action")}

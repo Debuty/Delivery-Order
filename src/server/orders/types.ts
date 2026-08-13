@@ -38,6 +38,8 @@ export type MerchantOrderStats = {
   total: number;
   pendingArrival: number;
   inTransit: number;
+  /** completed / (completed + cancelled), or 0 when none decided yet */
+  deliverySuccess: number;
 };
 
 export type OfferRecord = {

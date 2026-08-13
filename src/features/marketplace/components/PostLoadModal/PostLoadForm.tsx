@@ -7,11 +7,13 @@ import type {
   Ref,
   TextareaHTMLAttributes,
 } from "react";
-import { forwardRef } from "react";
+import { forwardRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { useCreateMerchantOrderMutation } from "@/features/marketplace/api/marketplaceApi";
 import {
   postLoadFormSchema,
+  toCreateOrderPayload,
   type PostLoadFormValues,
 } from "@/features/marketplace/schemas";
 import {
@@ -22,6 +24,7 @@ import {
   MapIcon,
   PriceIcon,
 } from "@/shared/icons";
+import { parseApiError } from "@/shared/utils/parseApiError";
 
 type PostLoadFormProps = {
   onClose: () => void;
@@ -95,6 +98,8 @@ const FormField = forwardRef<
 
 export function PostLoadForm({ onClose }: PostLoadFormProps) {
   const { t } = useTranslation();
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [createOrder, { isLoading }] = useCreateMerchantOrderMutation();
 
   const {
     register,
@@ -110,13 +115,20 @@ export function PostLoadForm({ onClose }: PostLoadFormProps) {
     },
   });
 
-  const onSubmit = handleSubmit((values) => {
-    console.log("Post Order submitted:", values);
-    onClose();
+  const submitting = isSubmitting || isLoading;
+
+  const onSubmit = handleSubmit(async (values) => {
+    setApiError(null);
+    try {
+      await createOrder(toCreateOrderPayload(values)).unwrap();
+      onClose();
+    } catch (error) {
+      setApiError(parseApiError(error));
+    }
   });
 
   function handleSaveDraft() {
-    console.log("Save as Draft clicked");
+    // Draft persistence not implemented yet.
   }
 
   return (
@@ -199,18 +211,25 @@ export function PostLoadForm({ onClose }: PostLoadFormProps) {
         <p>{t("marketplace.postLoad.infoBanner")}</p>
       </div>
 
+      {apiError ? (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {apiError}
+        </p>
+      ) : null}
+
       <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
         <button
           type="button"
           onClick={handleSaveDraft}
-          className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+          disabled={submitting}
+          className="cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60"
         >
           {t("marketplace.postLoad.saveDraft")}
         </button>
         <button
           type="submit"
-          disabled={isSubmitting}
-          className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={submitting}
+          className="cursor-pointer rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {t("marketplace.postLoad.postOrder")}
         </button>

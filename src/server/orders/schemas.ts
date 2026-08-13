@@ -23,6 +23,7 @@ export const createOrderSchema = z.object({
 });
 
 export const placeBidSchema = z.object({
+  proposedPrice: z.coerce.number().positive(),
   deliveryNotes: z.string().trim().max(500).optional(),
 });
 

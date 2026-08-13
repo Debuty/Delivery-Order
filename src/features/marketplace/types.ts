@@ -47,6 +47,7 @@ export type OrderStats = {
   total: number;
   pendingArrival: number;
   inTransit: number;
+  deliverySuccess: number;
 };
 
 export type Offer = {

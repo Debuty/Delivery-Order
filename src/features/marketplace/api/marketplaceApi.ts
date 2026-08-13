@@ -16,6 +16,7 @@ type ListParams = {
   page?: number;
   pageSize?: number;
   status?: OrderStatus;
+  orderId?: number;
 };
 
 export const marketplaceApi = createApi({
@@ -33,6 +34,7 @@ export const marketplaceApi = createApi({
       query: () => ({ url: "/merchant/orders/stats", method: "get" }),
       providesTags: ["MerchantStats"],
     }),
+
     merchantOrders: builder.query<Paginated<Order>, ListParams | void>({
       query: (params) => ({
         url: "/merchant/orders",
@@ -41,6 +43,7 @@ export const marketplaceApi = createApi({
       }),
       providesTags: ["MerchantOrders"],
     }),
+
     createMerchantOrder: builder.mutation<{ data: Order }, CreateOrderFormValues>({
       query: (body) => ({
         url: "/merchant/orders",
@@ -49,6 +52,7 @@ export const marketplaceApi = createApi({
       }),
       invalidatesTags: ["MerchantStats", "MerchantOrders", "DriverOrders"],
     }),
+
     merchantBids: builder.query<Paginated<Offer>, ListParams | void>({
       query: (params) => ({
         url: "/merchant/bids",
@@ -57,6 +61,7 @@ export const marketplaceApi = createApi({
       }),
       providesTags: ["MerchantBids"],
     }),
+
     acceptBid: builder.mutation<
       { data: { order: Order; assignment: Assignment; offer: Offer } },
       { orderId: number; offerId: number }
@@ -73,6 +78,7 @@ export const marketplaceApi = createApi({
         "DriverBids",
       ],
     }),
+
     driverOrders: builder.query<Paginated<DriverOrder>, ListParams | void>({
       query: (params) => ({
         url: "/driver/orders",
@@ -81,17 +87,22 @@ export const marketplaceApi = createApi({
       }),
       providesTags: ["DriverOrders"],
     }),
+
     placeBid: builder.mutation<
       { data: Offer },
-      { orderId: number; deliveryNotes?: string }
+      { orderId: number; proposedPrice: number; deliveryNotes?: string }
     >({
-      query: ({ orderId, deliveryNotes }) => ({
+      query: ({ orderId, proposedPrice, deliveryNotes }) => ({
         url: `/driver/orders/${orderId}/bids`,
         method: "post",
-        data: deliveryNotes ? { deliveryNotes } : {},
+        data: {
+          proposedPrice,
+          ...(deliveryNotes ? { deliveryNotes } : {}),
+        },
       }),
       invalidatesTags: ["DriverOrders", "DriverBids", "MerchantBids"],
     }),
+
     driverBids: builder.query<Paginated<Offer>, ListParams | void>({
       query: (params) => ({
         url: "/driver/bids",
@@ -100,6 +111,7 @@ export const marketplaceApi = createApi({
       }),
       providesTags: ["DriverBids"],
     }),
+
     driverBidDetail: builder.query<{ data: DriverBidDetail }, number>({
       query: (offerId) => ({
         url: `/driver/bids/${offerId}`,
@@ -109,6 +121,7 @@ export const marketplaceApi = createApi({
         { type: "DriverBids", id: offerId },
       ],
     }),
+    
     updateAssignmentStatus: builder.mutation<
       { data: { assignment: Assignment; orderId: number } },
       { assignmentId: number; status: "picked_up" | "in_transit" | "delivered" }

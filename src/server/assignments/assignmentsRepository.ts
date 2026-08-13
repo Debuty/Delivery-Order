@@ -1,5 +1,4 @@
 import "server-only";
-import sql from "mssql";
 import { getDb } from "@/lib/db";
 import {
   findOrderById,
@@ -63,21 +62,18 @@ export async function updateAssignmentStatus(
   assignmentId: number,
   input: UpdateAssignmentStatusInput,
 ): Promise<{ assignment: AssignmentRecord; orderId: number }> {
-  const pool = await getDb().sqlServer.getPool();
-  const tx = new sql.Transaction(pool);
-  await tx.begin();
+  return getDb().postgres.withTransaction(async (client) => {
+    const currentResult = await client.query(
+      `
+        SELECT "AssignmentID", "OrderID", "OfferID", "DriverID", "AgreedPrice", "Status",
+               "PickupTime", "DeliveryTime", "CurrentLatitude", "CurrentLongitude", "CreatedDate"
+        FROM "OrderAssignments"
+        WHERE "AssignmentID" = $1
+      `,
+      [assignmentId],
+    );
 
-  try {
-    const currentResult = await new sql.Request(tx)
-      .input("assignmentId", sql.Int, assignmentId)
-      .query(`
-        SELECT AssignmentID, OrderID, OfferID, DriverID, AgreedPrice, Status,
-               PickupTime, DeliveryTime, CurrentLatitude, CurrentLongitude, CreatedDate
-        FROM dbo.OrderAssignments
-        WHERE AssignmentID = @assignmentId
-      `);
-
-    const currentRow = currentResult.recordset[0] as Record<string, unknown> | undefined;
+    const currentRow = currentResult.rows[0] as Record<string, unknown> | undefined;
     if (!currentRow) {
       throw new AssignmentError("NOT_FOUND", "Assignment not found.");
     }
@@ -95,26 +91,26 @@ export async function updateAssignmentStatus(
       );
     }
 
-    const updateResult = await new sql.Request(tx)
-      .input("assignmentId", sql.Int, assignmentId)
-      .input("status", sql.NVarChar(20), input.status)
-      .query(`
-        UPDATE dbo.OrderAssignments
-        SET Status = @status,
-            PickupTime = CASE
-              WHEN @status = 'picked_up' THEN COALESCE(PickupTime, GETUTCDATE())
-              ELSE PickupTime
+    const updateResult = await client.query(
+      `
+        UPDATE "OrderAssignments"
+        SET "Status" = $1::varchar(20),
+            "PickupTime" = CASE
+              WHEN $1::varchar(20) = 'picked_up' THEN COALESCE("PickupTime", NOW())
+              ELSE "PickupTime"
             END,
-            DeliveryTime = CASE
-              WHEN @status = 'delivered' THEN GETUTCDATE()
-              ELSE DeliveryTime
+            "DeliveryTime" = CASE
+              WHEN $1::varchar(20) = 'delivered' THEN NOW()
+              ELSE "DeliveryTime"
             END,
-            UpdatedDate = GETUTCDATE()
-        OUTPUT INSERTED.AssignmentID, INSERTED.OrderID, INSERTED.OfferID, INSERTED.DriverID,
-               INSERTED.AgreedPrice, INSERTED.Status, INSERTED.PickupTime, INSERTED.DeliveryTime,
-               INSERTED.CurrentLatitude, INSERTED.CurrentLongitude, INSERTED.CreatedDate
-        WHERE AssignmentID = @assignmentId
-      `);
+            "UpdatedDate" = NOW()
+        WHERE "AssignmentID" = $2
+        RETURNING "AssignmentID", "OrderID", "OfferID", "DriverID",
+                  "AgreedPrice", "Status", "PickupTime", "DeliveryTime",
+                  "CurrentLatitude", "CurrentLongitude", "CreatedDate"
+      `,
+      [input.status, assignmentId],
+    );
 
     const order = await findOrderById(current.orderId);
     if (!order) throw new Error("Order not found");
@@ -127,8 +123,8 @@ export async function updateAssignmentStatus(
     }
 
     if (orderStatus && order.status !== orderStatus) {
-      await updateOrderStatus(tx, current.orderId, orderStatus);
-      await insertOrderStatusHistory(tx, {
+      await updateOrderStatus(client, current.orderId, orderStatus);
+      await insertOrderStatusHistory(client, {
         orderId: current.orderId,
         previousStatus: order.status,
         newStatus: orderStatus,
@@ -137,34 +133,28 @@ export async function updateAssignmentStatus(
       });
     }
 
-    await tx.commit();
-
     const assignment = mapAssignmentRow(
-      updateResult.recordset[0] as Record<string, unknown>,
+      updateResult.rows[0] as Record<string, unknown>,
     );
     return { assignment, orderId: current.orderId };
-  } catch (err) {
-    await tx.rollback();
-    throw err;
-  }
+  });
 }
 
 export async function findAssignmentForDriver(
   assignmentId: number,
   driverId: number,
 ): Promise<AssignmentRecord | null> {
-  const pool = await getDb().sqlServer.getPool();
-  const result = await pool
-    .request()
-    .input("assignmentId", sql.Int, assignmentId)
-    .input("driverId", sql.Int, driverId)
-    .query(`
-      SELECT AssignmentID, OrderID, OfferID, DriverID, AgreedPrice, Status,
-             PickupTime, DeliveryTime, CurrentLatitude, CurrentLongitude, CreatedDate
-      FROM dbo.OrderAssignments
-      WHERE AssignmentID = @assignmentId AND DriverID = @driverId
-    `);
+  const pool = getDb().postgres.getPool();
+  const result = await pool.query(
+    `
+      SELECT "AssignmentID", "OrderID", "OfferID", "DriverID", "AgreedPrice", "Status",
+             "PickupTime", "DeliveryTime", "CurrentLatitude", "CurrentLongitude", "CreatedDate"
+      FROM "OrderAssignments"
+      WHERE "AssignmentID" = $1 AND "DriverID" = $2
+    `,
+    [assignmentId, driverId],
+  );
 
-  const row = result.recordset[0];
+  const row = result.rows[0];
   return row ? mapAssignmentRow(row as Record<string, unknown>) : null;
 }

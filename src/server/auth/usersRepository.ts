@@ -1,14 +1,10 @@
 import "server-only";
-import sql from "mssql";
 import { getDb } from "@/lib/db";
 import type { StoredUser } from "@/server/auth/types";
-import { UserType } from "@/features/auth/types";
 
 function normalizePhone(phone: string): string {
   return phone.replace(/\s+/g, "").trim();
 }
-
-let initPromise: Promise<void> | null = null;
 
 function mapRow(row: {
   UserID: number;
@@ -33,122 +29,82 @@ function mapRow(row: {
   };
 }
 
-async function ensureAuthSchema(): Promise<void> {
-  if (!initPromise) {
-    initPromise = (async () => {
-      const pool = await getDb().sqlServer.getPool();
-      await pool.request().query(`IF OBJECT_ID('dbo.Users', 'U') IS NULL
-BEGIN
-  THROW 50001, 'dbo.Users table is missing. Run delivery-marketplace-schema.sql first.', 1;
-END;
-
-IF OBJECT_ID('dbo.UserCredentials', 'U') IS NULL
-BEGIN
-  CREATE TABLE dbo.UserCredentials (
-    UserID INT NOT NULL PRIMARY KEY,
-    PasswordHash NVARCHAR(200) NOT NULL,
-    CreatedDate DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
-    UpdatedDate DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
-    CONSTRAINT FK_UserCredentials_User FOREIGN KEY (UserID) REFERENCES dbo.Users(UserID) ON DELETE CASCADE
-  );
-END`);
-    })().catch((err) => {
-      initPromise = null;
-      throw err;
-    });
-  }
-  await initPromise;
-}
+const userSelect = `
+  SELECT
+    u."UserID", u."FullName", u."PhoneNumber", u."Email", u."UserType", u."CreatedDate",
+    c."PasswordHash"
+  FROM "Users" u
+  INNER JOIN "UserCredentials" c ON c."UserID" = u."UserID"
+`;
 
 export async function findUserByPhone(
   phone: string,
 ): Promise<StoredUser | undefined> {
-  await ensureAuthSchema();
   const key = normalizePhone(phone);
-  const pool = await getDb().sqlServer.getPool();
-  const result = await pool
-    .request()
-    .input("phoneNumber", sql.NVarChar(20), key).query(`SELECT TOP (1)
-              u.UserID, u.FullName, u.PhoneNumber, u.Email, u.UserType, u.CreatedDate, c.PasswordHash
-            FROM dbo.Users u
-            INNER JOIN dbo.UserCredentials c ON c.UserID = u.UserID
-            WHERE u.PhoneNumber = @phoneNumber AND u.IsActive = 1`);
-  const row = result.recordset[0];
+  const pool = getDb().postgres.getPool();
+  const result = await pool.query(
+    `${userSelect}
+     WHERE u."PhoneNumber" = $1 AND u."IsActive" = TRUE
+     LIMIT 1`,
+    [key],
+  );
+  const row = result.rows[0];
   return row ? mapRow(row) : undefined;
 }
 
 export async function findUserByEmail(
   email: string,
 ): Promise<StoredUser | undefined> {
-  await ensureAuthSchema();
   const key = email.trim().toLowerCase();
-  const pool = await getDb().sqlServer.getPool();
-  const result = await pool.request().input("email", sql.NVarChar(100), key)
-    .query(`SELECT TOP (1)
-              u.UserID, u.FullName, u.PhoneNumber, u.Email, u.UserType, u.CreatedDate, c.PasswordHash
-            FROM dbo.Users u
-            INNER JOIN dbo.UserCredentials c ON c.UserID = u.UserID
-            WHERE LOWER(u.Email) = @email AND u.IsActive = 1`);
-  const row = result.recordset[0];
+  const pool = getDb().postgres.getPool();
+  const result = await pool.query(
+    `${userSelect}
+     WHERE LOWER(u."Email") = $1 AND u."IsActive" = TRUE
+     LIMIT 1`,
+    [key],
+  );
+  const row = result.rows[0];
   return row ? mapRow(row) : undefined;
 }
 
 export async function findUserById(
   id: string,
 ): Promise<StoredUser | undefined> {
-  await ensureAuthSchema();
   const userId = Number(id);
   if (!Number.isInteger(userId)) return undefined;
-  const pool = await getDb().sqlServer.getPool();
-  const result = await pool.request().input("id", sql.Int, userId)
-    .query(`SELECT TOP (1)
-              u.UserID, u.FullName, u.PhoneNumber, u.Email, u.UserType, u.CreatedDate, c.PasswordHash
-            FROM dbo.Users u
-            INNER JOIN dbo.UserCredentials c ON c.UserID = u.UserID
-            WHERE u.UserID = @id AND u.IsActive = 1`);
-  const row = result.recordset[0];
+  const pool = getDb().postgres.getPool();
+  const result = await pool.query(
+    `${userSelect}
+     WHERE u."UserID" = $1 AND u."IsActive" = TRUE
+     LIMIT 1`,
+    [userId],
+  );
+  const row = result.rows[0];
   return row ? mapRow(row) : undefined;
 }
 
 export async function insertUser(user: StoredUser): Promise<StoredUser> {
-  await ensureAuthSchema();
-  const pool = await getDb().sqlServer.getPool();
-  const tx = new sql.Transaction(pool);
-  await tx.begin();
-  try {
-    const insertUserResult = await new sql.Request(tx)
-      .input("fullName", sql.NVarChar(150), user.fullName)
-      .input("phoneNumber", sql.NVarChar(20), user.phoneNumber)
-      .input("email", sql.NVarChar(100), user.email)
-      .input("userType", sql.NVarChar(20), user.userType)
-      .query(`INSERT INTO dbo.Users (FullName, PhoneNumber, Email, UserType)
-              OUTPUT INSERTED.UserID, INSERTED.CreatedDate
-              VALUES (@fullName, @phoneNumber, @email, @userType)`);
-
-    const inserted = insertUserResult.recordset[0] as {
+  return getDb().postgres.withTransaction(async (client) => {
+    const insertUserResult = await client.query<{
       UserID: number;
-      userType: UserType;
       CreatedDate: Date | string;
-    };
+    }>(
+      `INSERT INTO "Users" ("FullName", "PhoneNumber", "Email", "UserType")
+       VALUES ($1, $2, $3, $4)
+       RETURNING "UserID", "CreatedDate"`,
+      [user.fullName, user.phoneNumber, user.email, user.userType],
+    );
 
-    await new sql.Request(tx)
-      .input("userId", sql.Int, inserted.UserID)
-      .input("passwordHash", sql.NVarChar(200), user.passwordHash)
-      .query(`INSERT INTO dbo.UserCredentials (UserID, PasswordHash)
-              VALUES (@userId, @passwordHash)`);
+    const inserted = insertUserResult.rows[0];
+    if (!inserted) {
+      throw new Error("Failed to insert user");
+    }
 
-    // if (user.userType === "merchant") {
-    //   await new sql.Request(tx).input("userId", sql.Int, inserted.UserID)
-
-    //     .query(`INSERT INTO dbo.MerchantProfiles (UserID)
-    //         VALUES (@userId)`);
-    // } else if (user.userType === "driver") {
-    //   await new sql.Request(tx).input("userId", sql.Int, inserted.UserID)
-    //     .query(`INSERT INTO dbo.DriverProfiles (UserID)
-    //         VALUES (@userId)`);
-    // }
-
-    await tx.commit();
+    await client.query(
+      `INSERT INTO "UserCredentials" ("UserID", "PasswordHash")
+       VALUES ($1, $2)`,
+      [inserted.UserID, user.passwordHash],
+    );
 
     return {
       ...user,
@@ -158,10 +114,7 @@ export async function insertUser(user: StoredUser): Promise<StoredUser> {
           ? inserted.CreatedDate.toISOString()
           : new Date(inserted.CreatedDate).toISOString(),
     };
-  } catch (err) {
-    await tx.rollback();
-    throw err;
-  }
+  });
 }
 
 export function normalizeRegisteredPhone(phone: string): string {

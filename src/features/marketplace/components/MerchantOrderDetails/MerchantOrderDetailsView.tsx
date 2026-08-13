@@ -1,13 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  useAcceptBidMutation,
+  useMerchantBidsQuery,
+} from "@/features/marketplace/api/marketplaceApi";
+import { AssignedOrderPanel } from "@/features/marketplace/components/MerchantOrderDetails/AssignedOrderPanel";
 import { CarrierBidsList } from "@/features/marketplace/components/MerchantOrderDetails/CarrierBidsList";
 import { MarketInsightCard } from "@/features/marketplace/components/MerchantOrderDetails/MarketInsightCard";
 import { OrderDetailsCard } from "@/features/marketplace/components/MerchantOrderDetails/OrderDetailsCard";
-import { getDemoMerchantOrder } from "@/features/marketplace/data/demoMerchantOrders";
+import type { Order } from "@/features/marketplace/types";
+import {
+  readMerchantOrder,
+  stashMerchantOrder,
+} from "@/features/marketplace/utils/merchantOrderCache";
 import { ChevronLeftIcon } from "@/shared/icons";
+import { parseApiError } from "@/shared/utils/parseApiError";
 import { ROUTES } from "@/shared/constants/routes";
 
 type MerchantOrderDetailsViewProps = {
@@ -18,8 +28,53 @@ export function MerchantOrderDetailsView({
   orderId,
 }: MerchantOrderDetailsViewProps) {
   const { t } = useTranslation();
-  const order = getDemoMerchantOrder(orderId);
-  const [acceptedBidId, setAcceptedBidId] = useState<string | null>(null);
+  const numericOrderId = Number(orderId);
+  const [order, setOrder] = useState<Order | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const [acceptedOfferId, setAcceptedOfferId] = useState<number | null>(null);
+  const [acceptingOfferId, setAcceptingOfferId] = useState<number | null>(null);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
+  const [acceptBid] = useAcceptBidMutation();
+
+  useEffect(() => {
+    setOrder(readMerchantOrder(orderId));
+    setHydrated(true);
+  }, [orderId]);
+
+  const { data: bidsRes, isLoading: bidsLoading } = useMerchantBidsQuery(
+    {
+      orderId: numericOrderId,
+      page: 1,
+      pageSize: 50,
+    },
+    {
+      skip: !Number.isInteger(numericOrderId) || numericOrderId <= 0 || !order,
+    },
+  );
+
+  const bids = bidsRes?.data ?? [];
+  const acceptedBid = useMemo(
+    () =>
+      bids.find((bid) => bid.status === "accepted") ??
+      bids.find((bid) => bid.offerId === acceptedOfferId) ??
+      null,
+    [bids, acceptedOfferId],
+  );
+
+  const isAssigned =
+    Boolean(acceptedBid) ||
+    (order != null &&
+      (order.status === "accepted" ||
+        order.status === "in_progress" ||
+        order.status === "completed"));
+
+  if (!hydrated) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">
+        {t("marketplace.loading")}
+      </div>
+    );
+  }
 
   if (!order) {
     return (
@@ -41,12 +96,26 @@ export function MerchantOrderDetailsView({
     );
   }
 
-  const canAccept = order.status === "pending" && acceptedBidId === null;
+  const canAccept =
+    order.status === "pending" && acceptedOfferId === null && !acceptedBid;
 
-  function handleAccept(bidId: string) {
-    if (!canAccept) return;
-    console.log("Accept Bid:", { orderId: order!.id, bidId });
-    setAcceptedBidId(bidId);
+  async function handleAccept(offerId: number) {
+    if (!canAccept || !order) return;
+    setAcceptError(null);
+    setAcceptingOfferId(offerId);
+    try {
+      const result = await acceptBid({
+        orderId: order.orderId,
+        offerId,
+      }).unwrap();
+      setAcceptedOfferId(offerId);
+      setOrder(result.data.order);
+      stashMerchantOrder(result.data.order);
+    } catch (error) {
+      setAcceptError(parseApiError(error));
+    } finally {
+      setAcceptingOfferId(null);
+    }
   }
 
   return (
@@ -59,27 +128,37 @@ export function MerchantOrderDetailsView({
           {t("marketplace.merchant.orderDetails.breadcrumbOrders")}
         </Link>
         <span aria-hidden>/</span>
-        <span className="font-semibold text-slate-900">#{order.id}</span>
+        <span className="font-semibold text-slate-900">#{order.orderId}</span>
       </nav>
 
-      {acceptedBidId ? (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          {t("marketplace.merchant.bidAccepted")}
+      {acceptError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {acceptError}
         </div>
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <div className="space-y-4">
           <OrderDetailsCard order={order} />
-          <MarketInsightCard order={order} />
+          {!isAssigned ? <MarketInsightCard order={order} /> : null}
         </div>
 
-        <CarrierBidsList
-          bids={order.bids}
-          acceptedBidId={acceptedBidId}
-          canAccept={canAccept}
-          onAccept={handleAccept}
-        />
+        {isAssigned && acceptedBid ? (
+          <AssignedOrderPanel order={order} acceptedBid={acceptedBid} />
+        ) : isAssigned && !acceptedBid && !bidsLoading ? (
+          <section className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">
+            {t("marketplace.merchant.orderDetails.assigned.missingCarrier")}
+          </section>
+        ) : (
+          <CarrierBidsList
+            bids={bids}
+            isLoading={bidsLoading}
+            acceptedOfferId={acceptedOfferId}
+            canAccept={canAccept}
+            acceptingOfferId={acceptingOfferId}
+            onAccept={(offerId) => void handleAccept(offerId)}
+          />
+        )}
       </div>
     </div>
   );

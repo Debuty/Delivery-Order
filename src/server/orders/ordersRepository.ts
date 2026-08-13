@@ -1,6 +1,6 @@
 import "server-only";
-import sql from "mssql";
 import { getDb } from "@/lib/db";
+import type { DbQueryable } from "@/server/db/postgresPool";
 import type { CreateOrderInput } from "@/server/orders/schemas";
 import type {
   DbOrderStatus,
@@ -49,39 +49,50 @@ function mapOrderRow(row: Record<string, unknown>): OrderRecord {
 }
 
 const orderSelect = `
-  o.OrderID, o.MerchantID, o.PickupLatitude, o.PickupLongitude,
-  o.DeliveryLatitude, o.DeliveryLongitude, o.PickupAddress, o.DeliveryAddress,
-  o.SystemFairPrice, o.MerchantOfferedPrice, o.OrderDescription, o.SpecialInstructions,
-  o.EstimatedDistance, o.EstimatedDuration, o.Status, o.CreatedDate, o.UpdatedDate,
-  (SELECT COUNT(*) FROM dbo.Offers f WHERE f.OrderID = o.OrderID) AS BidCount
+  o."OrderID", o."MerchantID", o."PickupLatitude", o."PickupLongitude",
+  o."DeliveryLatitude", o."DeliveryLongitude", o."PickupAddress", o."DeliveryAddress",
+  o."SystemFairPrice", o."MerchantOfferedPrice", o."OrderDescription", o."SpecialInstructions",
+  o."EstimatedDistance", o."EstimatedDuration", o."Status", o."CreatedDate", o."UpdatedDate",
+  (SELECT COUNT(*) FROM "Offers" f WHERE f."OrderID" = o."OrderID") AS "BidCount"
 `;
 
 export async function getMerchantOrderStats(
   merchantId: number,
 ): Promise<MerchantOrderStats> {
-  const pool = await getDb().sqlServer.getPool();
-  const result = await pool
-    .request()
-    .input("merchantId", sql.Int, merchantId)
-    .query(`
+  const pool = getDb().postgres.getPool();
+  const result = await pool.query(
+    `
       SELECT
-        COUNT(*) AS Total,
-        SUM(CASE WHEN Status IN ('pending', 'accepted') THEN 1 ELSE 0 END) AS PendingArrival,
-        SUM(CASE WHEN Status = 'in_progress' THEN 1 ELSE 0 END) AS InTransit
-      FROM dbo.Orders
-      WHERE MerchantID = @merchantId
-    `);
+        COUNT(*)::int AS "Total",
+        COALESCE(SUM(CASE WHEN "Status" IN ('pending', 'accepted') THEN 1 ELSE 0 END), 0)::int AS "PendingArrival",
+        COALESCE(SUM(CASE WHEN "Status" = 'in_progress' THEN 1 ELSE 0 END), 0)::int AS "InTransit",
+        COALESCE(SUM(CASE WHEN "Status" = 'completed' THEN 1 ELSE 0 END), 0)::int AS "Completed",
+        COALESCE(SUM(CASE WHEN "Status" = 'cancelled' THEN 1 ELSE 0 END), 0)::int AS "Cancelled"
+      FROM "Orders"
+      WHERE "MerchantID" = $1
+    `,
+    [merchantId],
+  );
 
-  const row = result.recordset[0] as {
+  const row = result.rows[0] as {
     Total: number;
     PendingArrival: number;
     InTransit: number;
+    Completed: number;
+    Cancelled: number;
   };
+
+  const completed = Number(row.Completed ?? 0);
+  const cancelled = Number(row.Cancelled ?? 0);
+  const decided = completed + cancelled;
+  const deliverySuccess =
+    decided === 0 ? 0 : Number(((completed / decided) * 100).toFixed(1));
 
   return {
     total: Number(row.Total ?? 0),
     pendingArrival: Number(row.PendingArrival ?? 0),
     inTransit: Number(row.InTransit ?? 0),
+    deliverySuccess,
   };
 }
 
@@ -89,44 +100,37 @@ export async function listMerchantOrders(
   merchantId: number,
   options: { status?: DbOrderStatus; page: number; pageSize: number },
 ): Promise<{ data: OrderRecord[]; meta: PaginationMeta }> {
-  const pool = await getDb().sqlServer.getPool();
+  const pool = getDb().postgres.getPool();
   const { offset, limit } = paginationOffset(options.page, options.pageSize);
 
-  const countRequest = pool
-    .request()
-    .input("merchantId", sql.Int, merchantId);
-
-  let countSql = `SELECT COUNT(*) AS Total FROM dbo.Orders WHERE MerchantID = @merchantId`;
+  const countParams: unknown[] = [merchantId];
+  let countSql = `SELECT COUNT(*)::int AS "Total" FROM "Orders" WHERE "MerchantID" = $1`;
   if (options.status) {
-    countRequest.input("status", sql.NVarChar(20), options.status);
-    countSql += ` AND Status = @status`;
+    countParams.push(options.status);
+    countSql += ` AND "Status" = $2`;
   }
 
-  const countResult = await countRequest.query(countSql);
-  const total = Number(countResult.recordset[0]?.Total ?? 0);
+  const countResult = await pool.query(countSql, countParams);
+  const total = Number(countResult.rows[0]?.Total ?? 0);
 
-  const listRequest = pool
-    .request()
-    .input("merchantId", sql.Int, merchantId)
-    .input("offset", sql.Int, offset)
-    .input("limit", sql.Int, limit);
-
+  const listParams: unknown[] = [merchantId];
   let listSql = `
     SELECT ${orderSelect}
-    FROM dbo.Orders o
-    WHERE o.MerchantID = @merchantId
+    FROM "Orders" o
+    WHERE o."MerchantID" = $1
   `;
   if (options.status) {
-    listRequest.input("status", sql.NVarChar(20), options.status);
-    listSql += ` AND o.Status = @status`;
+    listParams.push(options.status);
+    listSql += ` AND o."Status" = $${listParams.length}`;
   }
+  listParams.push(offset, limit);
   listSql += `
-    ORDER BY o.CreatedDate DESC
-    OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+    ORDER BY o."CreatedDate" DESC
+    OFFSET $${listParams.length - 1} LIMIT $${listParams.length}
   `;
 
-  const listResult = await listRequest.query(listSql);
-  const data = listResult.recordset.map((row) =>
+  const listResult = await pool.query(listSql, listParams);
+  const data = listResult.rows.map((row) =>
     mapOrderRow(row as Record<string, unknown>),
   );
 
@@ -140,43 +144,37 @@ export async function createOrder(
   merchantId: number,
   input: CreateOrderInput,
 ): Promise<OrderRecord> {
-  const pool = await getDb().sqlServer.getPool();
+  const pool = getDb().postgres.getPool();
   const systemFairPrice = input.merchantOfferedPrice;
 
-  const result = await pool
-    .request()
-    .input("merchantId", sql.Int, merchantId)
-    .input("pickupLatitude", sql.Decimal(10, 8), input.pickupLatitude)
-    .input("pickupLongitude", sql.Decimal(11, 8), input.pickupLongitude)
-    .input("deliveryLatitude", sql.Decimal(10, 8), input.deliveryLatitude)
-    .input("deliveryLongitude", sql.Decimal(11, 8), input.deliveryLongitude)
-    .input("pickupAddress", sql.NVarChar(255), input.pickupAddress ?? null)
-    .input("deliveryAddress", sql.NVarChar(255), input.deliveryAddress ?? null)
-    .input("systemFairPrice", sql.Decimal(10, 2), systemFairPrice)
-    .input("merchantOfferedPrice", sql.Decimal(10, 2), input.merchantOfferedPrice)
-    .input("orderDescription", sql.NVarChar(500), input.orderDescription ?? null)
-    .input(
-      "specialInstructions",
-      sql.NVarChar(500),
+  const result = await pool.query<{ OrderID: number }>(
+    `
+      INSERT INTO "Orders" (
+        "MerchantID", "PickupLatitude", "PickupLongitude", "DeliveryLatitude", "DeliveryLongitude",
+        "PickupAddress", "DeliveryAddress", "SystemFairPrice", "MerchantOfferedPrice",
+        "OrderDescription", "SpecialInstructions", "EstimatedDistance", "EstimatedDuration", "Status"
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending')
+      RETURNING "OrderID"
+    `,
+    [
+      merchantId,
+      input.pickupLatitude,
+      input.pickupLongitude,
+      input.deliveryLatitude,
+      input.deliveryLongitude,
+      input.pickupAddress ?? null,
+      input.deliveryAddress ?? null,
+      systemFairPrice,
+      input.merchantOfferedPrice,
+      input.orderDescription ?? null,
       input.specialInstructions ?? null,
-    )
-    .input("estimatedDistance", sql.Decimal(8, 2), input.estimatedDistance ?? null)
-    .input("estimatedDuration", sql.Int, input.estimatedDuration ?? null)
-    .query(`
-      INSERT INTO dbo.Orders (
-        MerchantID, PickupLatitude, PickupLongitude, DeliveryLatitude, DeliveryLongitude,
-        PickupAddress, DeliveryAddress, SystemFairPrice, MerchantOfferedPrice,
-        OrderDescription, SpecialInstructions, EstimatedDistance, EstimatedDuration, Status
-      )
-      OUTPUT INSERTED.OrderID
-      VALUES (
-        @merchantId, @pickupLatitude, @pickupLongitude, @deliveryLatitude, @deliveryLongitude,
-        @pickupAddress, @deliveryAddress, @systemFairPrice, @merchantOfferedPrice,
-        @orderDescription, @specialInstructions, @estimatedDistance, @estimatedDuration, 'pending'
-      )
-    `);
+      input.estimatedDistance ?? null,
+      input.estimatedDuration ?? null,
+    ],
+  );
 
-  const orderId = Number(result.recordset[0].OrderID);
+  const orderId = Number(result.rows[0].OrderID);
 
   await insertOrderStatusHistory(pool, {
     orderId,
@@ -192,13 +190,13 @@ export async function createOrder(
 }
 
 export async function findOrderById(orderId: number): Promise<OrderRecord | null> {
-  const pool = await getDb().sqlServer.getPool();
-  const result = await pool
-    .request()
-    .input("orderId", sql.Int, orderId)
-    .query(`SELECT ${orderSelect} FROM dbo.Orders o WHERE o.OrderID = @orderId`);
+  const pool = getDb().postgres.getPool();
+  const result = await pool.query(
+    `SELECT ${orderSelect} FROM "Orders" o WHERE o."OrderID" = $1`,
+    [orderId],
+  );
 
-  const row = result.recordset[0];
+  const row = result.rows[0];
   return row ? mapOrderRow(row as Record<string, unknown>) : null;
 }
 
@@ -206,18 +204,17 @@ export async function findMerchantOrder(
   orderId: number,
   merchantId: number,
 ): Promise<OrderRecord | null> {
-  const pool = await getDb().sqlServer.getPool();
-  const result = await pool
-    .request()
-    .input("orderId", sql.Int, orderId)
-    .input("merchantId", sql.Int, merchantId)
-    .query(`
+  const pool = getDb().postgres.getPool();
+  const result = await pool.query(
+    `
       SELECT ${orderSelect}
-      FROM dbo.Orders o
-      WHERE o.OrderID = @orderId AND o.MerchantID = @merchantId
-    `);
+      FROM "Orders" o
+      WHERE o."OrderID" = $1 AND o."MerchantID" = $2
+    `,
+    [orderId, merchantId],
+  );
 
-  const row = result.recordset[0];
+  const row = result.rows[0];
   return row ? mapOrderRow(row as Record<string, unknown>) : null;
 }
 
@@ -225,36 +222,34 @@ export async function listPendingOrdersForDrivers(
   driverId: number,
   options: { page: number; pageSize: number },
 ): Promise<{ data: (OrderRecord & { hasMyBid: boolean })[]; meta: PaginationMeta }> {
-  const pool = await getDb().sqlServer.getPool();
+  const pool = getDb().postgres.getPool();
   const { offset, limit } = paginationOffset(options.page, options.pageSize);
 
-  const countResult = await pool.request().query(`
-    SELECT COUNT(*) AS Total FROM dbo.Orders WHERE Status = 'pending'
-  `);
-  const total = Number(countResult.recordset[0]?.Total ?? 0);
+  const countResult = await pool.query(
+    `SELECT COUNT(*)::int AS "Total" FROM "Orders" WHERE "Status" = 'pending'`,
+  );
+  const total = Number(countResult.rows[0]?.Total ?? 0);
 
-  const listResult = await pool
-    .request()
-    .input("driverId", sql.Int, driverId)
-    .input("offset", sql.Int, offset)
-    .input("limit", sql.Int, limit)
-    .query(`
+  const listResult = await pool.query(
+    `
       SELECT ${orderSelect},
-        CASE WHEN EXISTS (
-          SELECT 1 FROM dbo.Offers f
-          WHERE f.OrderID = o.OrderID AND f.DriverID = @driverId
-        ) THEN 1 ELSE 0 END AS HasMyBid
-      FROM dbo.Orders o
-      WHERE o.Status = 'pending'
-      ORDER BY o.CreatedDate DESC
-      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
-    `);
+        EXISTS (
+          SELECT 1 FROM "Offers" f
+          WHERE f."OrderID" = o."OrderID" AND f."DriverID" = $1
+        ) AS "HasMyBid"
+      FROM "Orders" o
+      WHERE o."Status" = 'pending'
+      ORDER BY o."CreatedDate" DESC
+      OFFSET $2 LIMIT $3
+    `,
+    [driverId, offset, limit],
+  );
 
-  const data = listResult.recordset.map((row) => {
+  const data = listResult.rows.map((row) => {
     const order = mapOrderRow(row as Record<string, unknown>);
     return {
       ...order,
-      hasMyBid: Boolean((row as { HasMyBid: number }).HasMyBid),
+      hasMyBid: Boolean((row as { HasMyBid: boolean }).HasMyBid),
     };
   });
 
@@ -264,30 +259,23 @@ export async function listPendingOrdersForDrivers(
   };
 }
 
-function resolveRequest(source: sql.ConnectionPool | sql.Transaction): sql.Request {
-  if (source instanceof sql.Transaction) {
-    return new sql.Request(source);
-  }
-  return new sql.Request(source);
-}
-
 export async function updateOrderStatus(
-  source: sql.ConnectionPool | sql.Transaction,
+  source: DbQueryable,
   orderId: number,
   status: DbOrderStatus,
 ): Promise<void> {
-  await resolveRequest(source)
-    .input("orderId", sql.Int, orderId)
-    .input("status", sql.NVarChar(20), status)
-    .query(`
-      UPDATE dbo.Orders
-      SET Status = @status, UpdatedDate = GETUTCDATE()
-      WHERE OrderID = @orderId
-    `);
+  await source.query(
+    `
+      UPDATE "Orders"
+      SET "Status" = $1, "UpdatedDate" = NOW()
+      WHERE "OrderID" = $2
+    `,
+    [status, orderId],
+  );
 }
 
 export async function insertOrderStatusHistory(
-  source: sql.ConnectionPool | sql.Transaction,
+  source: DbQueryable,
   input: {
     orderId: number;
     previousStatus: DbOrderStatus | null;
@@ -296,14 +284,17 @@ export async function insertOrderStatusHistory(
     notes?: string;
   },
 ): Promise<void> {
-  await resolveRequest(source)
-    .input("orderId", sql.Int, input.orderId)
-    .input("previousStatus", sql.NVarChar(20), input.previousStatus)
-    .input("newStatus", sql.NVarChar(20), input.newStatus)
-    .input("changedBy", sql.Int, input.changedBy)
-    .input("notes", sql.NVarChar(500), input.notes ?? null)
-    .query(`
-      INSERT INTO dbo.OrderStatusHistory (OrderID, PreviousStatus, NewStatus, ChangedBy, Notes)
-      VALUES (@orderId, @previousStatus, @newStatus, @changedBy, @notes)
-    `);
+  await source.query(
+    `
+      INSERT INTO "OrderStatusHistory" ("OrderID", "PreviousStatus", "NewStatus", "ChangedBy", "Notes")
+      VALUES ($1, $2, $3, $4, $5)
+    `,
+    [
+      input.orderId,
+      input.previousStatus,
+      input.newStatus,
+      input.changedBy,
+      input.notes ?? null,
+    ],
+  );
 }

@@ -1,28 +1,42 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import type {
-  DemoCourierBid,
-  DemoCourierBidStatus,
-} from "@/features/marketplace/components/CourierMyBids/types";
+import type { Offer, OfferStatus } from "@/features/marketplace/types";
 import { PackageIcon } from "@/shared/icons";
 
 type MyBidCardProps = {
-  bid: DemoCourierBid;
+  bid: Offer;
 };
 
-const statusStyles: Record<DemoCourierBidStatus, string> = {
+const statusStyles: Record<OfferStatus, string> = {
   pending: "bg-amber-100 text-amber-800",
   accepted: "bg-emerald-100 text-emerald-700",
   rejected: "bg-red-100 text-red-700",
 };
 
+function formatDate(iso: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
 export function MyBidCard({ bid }: MyBidCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isRejected = bid.status === "rejected";
+  const isAccepted = bid.status === "accepted";
+  const isPending = bid.status === "pending";
+  const priceLabel = isAccepted ? "agreedPrice" : "yourBid";
 
   function handleAction() {
-    console.log("My Bids action:", bid.action, bid.id);
+    if (isAccepted) {
+      console.log("Open delivery status update:", bid.offerId, bid.orderId);
+      return;
+    }
+    if (isPending) {
+      console.log("View bid details:", bid.offerId, bid.orderId);
+    }
   }
 
   return (
@@ -37,78 +51,80 @@ export function MyBidCard({ bid }: MyBidCardProps) {
         >
           {t(`marketplace.courier.myBidsPage.statuses.${bid.status}`)}
         </span>
-        <p className="text-xs font-medium text-slate-400">{bid.meta}</p>
+        <p className="text-xs font-medium text-slate-400">
+          {t("marketplace.courier.myBidsPage.orderId", { id: bid.orderId })}
+        </p>
       </div>
 
-      <div className="relative mt-5 space-y-4 ps-5">
-        <span
-          className="absolute bottom-2 start-[0.4375rem] top-2 w-px bg-slate-200"
-          aria-hidden
-        />
-        <div className="relative">
-          <span className="absolute start-[-1.125rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-violet-600 bg-white" />
+      <div className="mt-5 space-y-3">
+        <div>
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-            {t("marketplace.courier.myBidsPage.pickup")}
+            {t("marketplace.courier.myBidsPage.notes")}
           </p>
-          <p className="text-sm font-semibold text-slate-900">{bid.pickupCity}</p>
-        </div>
-        <div className="relative">
-          <span className="absolute start-[-1.125rem] top-1.5 h-2.5 w-2.5 rounded-full bg-violet-600" />
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-            {t("marketplace.courier.myBidsPage.delivery")}
-          </p>
-          <p className="text-sm font-semibold text-slate-900">
-            {bid.deliveryCity}
+          <p className="mt-1 inline-flex items-start gap-1.5 text-sm font-medium text-slate-800">
+            <PackageIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <span>
+              {bid.deliveryNotes?.trim() ||
+                t("marketplace.courier.myBidsPage.noNotes")}
+            </span>
           </p>
         </div>
-      </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-            {t("marketplace.courier.myBidsPage.cargo")}
-          </p>
-          <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-slate-800">
-            <PackageIcon className="h-3.5 w-3.5 text-slate-400" />
-            {bid.cargoType}
-          </p>
-        </div>
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-            {t("marketplace.courier.myBidsPage.date")}
-          </p>
-          <p className="mt-1 text-sm font-medium text-slate-800">{bid.date}</p>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              {t("marketplace.courier.myBidsPage.merchantOffer")}
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-800">
+              $
+              {(bid.merchantOfferedPrice ?? 0).toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+              })}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              {t("marketplace.courier.myBidsPage.date")}
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-800">
+              {formatDate(bid.createdAt, i18n.language)}
+            </p>
+          </div>
         </div>
       </div>
 
       <div className="mt-auto flex items-end justify-between gap-3 border-t border-slate-100 pt-4">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-            {t(`marketplace.courier.myBidsPage.priceLabels.${bid.priceLabel}`)}
+            {t(`marketplace.courier.myBidsPage.priceLabels.${priceLabel}`)}
           </p>
           <p
             className={`mt-0.5 text-lg font-bold ${
-              bid.priceLabel === "agreedPrice"
-                ? "text-emerald-600"
-                : "text-slate-900"
+              isAccepted ? "text-emerald-600" : "text-slate-900"
             }`}
           >
-            ${bid.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            $
+            {bid.proposedPrice.toLocaleString(undefined, {
+              minimumFractionDigits: 2,
+            })}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleAction}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            bid.action === "confirmLoad"
-              ? "bg-violet-600 text-white hover:bg-violet-700"
-              : bid.action === "viewHistory"
-                ? "border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100"
+
+        {isRejected ? null : (
+          <button
+            type="button"
+            onClick={handleAction}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              isAccepted
+                ? "bg-violet-600 text-white hover:bg-violet-700"
                 : "border border-violet-200 bg-white text-violet-700 hover:bg-violet-50"
-          }`}
-        >
-          {t(`marketplace.courier.myBidsPage.actions.${bid.action}`)}
-        </button>
+            }`}
+          >
+            {isAccepted
+              ? t("marketplace.courier.myBidsPage.actions.updateStatus")
+              : t("marketplace.courier.myBidsPage.actions.viewDetails")}
+          </button>
+        )}
       </div>
     </article>
   );
