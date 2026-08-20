@@ -66,11 +66,11 @@ export function AvailableOrderCard({
 
       <div className="relative mt-5 space-y-4 ps-5">
         <span
-          className="absolute bottom-2 start-[0.4375rem] top-2 w-px bg-slate-200"
+          className="absolute inset-s-1.75 bottom-2 top-2 w-px bg-slate-200"
           aria-hidden
         />
         <div className="relative">
-          <span className="absolute start-[-1.125rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-violet-600 bg-white" />
+          <span className="absolute -inset-s-4.5 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-violet-600 bg-white" />
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
             {t("marketplace.courier.marketplace.pickup")}
           </p>
@@ -82,7 +82,7 @@ export function AvailableOrderCard({
           </p>
         </div>
         <div className="relative">
-          <span className="absolute start-[-1.125rem] top-1.5 h-2.5 w-2.5 rounded-full bg-violet-600" />
+          <span className="absolute -inset-s-4.5 top-1.5 h-2.5 w-2.5 rounded-full bg-violet-600" />
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
             {t("marketplace.courier.marketplace.delivery")}
           </p>
@@ -98,7 +98,7 @@ export function AvailableOrderCard({
         </span>
         <div className="min-w-0 flex-1">
           <div className="scrollbar-modern max-h-24 overflow-y-auto overflow-x-hidden">
-            <p className="break-words text-sm font-semibold leading-relaxed text-slate-900">
+            <p className="wrap-break-word text-sm font-semibold leading-relaxed text-slate-900">
               {order.orderDescription?.trim() ||
                 t("marketplace.courier.marketplace.noDescription")}
             </p>
@@ -113,7 +113,7 @@ export function AvailableOrderCard({
         <div className="flex min-w-0 items-start gap-1.5">
           <ClockIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
           <div className="scrollbar-modern max-h-24 min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-xl bg-slate-50 px-2.5 py-2">
-            <p className="break-words text-xs font-medium leading-relaxed text-slate-600">
+            <p className="wrap-break-word text-xs font-medium leading-relaxed text-slate-600">
               {order.specialInstructions?.trim()
                 ? order.specialInstructions
                 : t("marketplace.courier.marketplace.openForBids")}

@@ -83,6 +83,14 @@
     "filters": {
       "all": "الكل"
     },
+    "orderStatuses": {
+      "pending": "قيد الانتظار",
+      "assigned": "تم الإسناد",
+      "picked_up": "تم الاستلام",
+      "in_transit": "قيد التوصيل",
+      "delivered": "تم التسليم",
+      "early_canceled": "إلغاء مبكر"
+    },
     "stats": {
       "total": "إجمالي الطلبات",
       "pendingArrival": "بانتظار الوصول",
@@ -116,6 +124,7 @@
       "recentShipments": "الشحنات الأخيرة",
       "table": {
         "filter": "تصفية",
+        "filterByStatus": "تصفية حسب الحالة",
         "export": "تصدير",
         "orderId": "رقم الطلب",
         "route": "المسار",
@@ -293,6 +302,7 @@
       "myBidsPage": {
         "title": "عروضي",
         "subtitle": "راقب وأدر عروضك النشطة على طلبات الشحن.",
+        "filterByStatus": "تصفية حسب الحالة",
         "tabs": {
           "all": "كل العروض",
           "accepted": "مقبول",

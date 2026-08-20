@@ -109,45 +109,45 @@ export function AvailableOrdersView() {
           })}
           {isFetching && !isLoading ? " …" : null}
         </p>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            disabled={page <= 1 || isLoading}
-            onClick={() => setPage((current) => current - 1)}
-            aria-label={t("marketplace.merchant.table.previousPage")}
-            className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" />
-          </button>
-          {totalPages > 0
-            ? Array.from({ length: totalPages }, (_, index) => index + 1).map(
-                (pageNumber) => (
-                  <button
-                    key={pageNumber}
-                    type="button"
-                    disabled={isLoading}
-                    onClick={() => setPage(pageNumber)}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                      pageNumber === page
-                        ? "bg-violet-600 text-white"
-                        : "text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {pageNumber}
-                  </button>
-                ),
-              )
-            : null}
-          <button
-            type="button"
-            disabled={page >= totalPages || totalPages === 0 || isLoading}
-            onClick={() => setPage((current) => current + 1)}
-            aria-label={t("marketplace.merchant.table.nextPage")}
-            className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" />
-          </button>
-        </div>
+        {totalPages > 1 ? (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={page <= 1 || isLoading}
+              onClick={() => setPage((current) => current - 1)}
+              aria-label={t("marketplace.merchant.table.previousPage")}
+              className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" />
+            </button>
+            {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+              (pageNumber) => (
+                <button
+                  key={pageNumber}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => setPage(pageNumber)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    pageNumber === page
+                      ? "bg-violet-600 text-white"
+                      : "text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {pageNumber}
+                </button>
+              ),
+            )}
+            <button
+              type="button"
+              disabled={page >= totalPages || isLoading}
+              onClick={() => setPage((current) => current + 1)}
+              aria-label={t("marketplace.merchant.table.nextPage")}
+              className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" />
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <PlaceBidModal

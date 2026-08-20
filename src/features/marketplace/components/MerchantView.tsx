@@ -8,7 +8,7 @@ import {
   useMerchantStatsQuery,
 } from "@/features/marketplace/api/marketplaceApi";
 import { StatusBadge } from "@/features/marketplace/components/StatusBadge";
-import type { Order } from "@/features/marketplace/types";
+import type { Order, OrderStatus } from "@/features/marketplace/types";
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
@@ -17,6 +17,15 @@ import {
 import { ROUTES } from "@/shared/constants/routes";
 
 const PAGE_SIZE = 5;
+
+const ORDER_STATUSES: OrderStatus[] = [
+  "pending",
+  "assigned",
+  "picked_up",
+  "in_transit",
+  "delivered",
+  "early_canceled",
+];
 
 function formatOrderDateTime(iso: string, locale: string) {
   const date = new Date(iso);
@@ -41,6 +50,7 @@ function formatAddress(address: string | null, fallback: string) {
 export function MerchantView() {
   const { t, i18n } = useTranslation();
   const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | "">("");
 
   const { data: statsRes, isLoading: statsLoading } = useMerchantStatsQuery();
   const stats = statsRes?.data;
@@ -49,7 +59,11 @@ export function MerchantView() {
     data: ordersRes,
     isLoading: ordersLoading,
     isFetching: ordersFetching,
-  } = useMerchantOrdersQuery({ page, pageSize: PAGE_SIZE });
+  } = useMerchantOrdersQuery({
+    page,
+    pageSize: PAGE_SIZE,
+    ...(statusFilter ? { status: statusFilter } : {}),
+  });
 
   const orders = ordersRes?.data ?? [];
   const meta = ordersRes?.meta;
@@ -87,6 +101,11 @@ export function MerchantView() {
     },
   ];
 
+  function handleStatusFilterChange(value: string) {
+    setStatusFilter(value as OrderStatus | "");
+    setPage(1);
+  }
+
   function renderOrderRow(order: Order) {
     const { date, time } = formatOrderDateTime(order.createdAt, i18n.language);
     const origin = formatAddress(order.pickupAddress, "—");
@@ -115,7 +134,10 @@ export function MerchantView() {
           </div>
         </td>
         <td className="px-5 py-4">
-          <StatusBadge status={order.status} />
+          <StatusBadge
+            status={order.status}
+            label={t(`marketplace.orderStatuses.${order.status}`)}
+          />
         </td>
         <td className="px-5 py-4">
           <p className="font-medium text-slate-900">{date}</p>
@@ -154,20 +176,23 @@ export function MerchantView() {
           <h2 className="text-lg font-semibold text-slate-900">
             {t("marketplace.merchant.recentShipments")}
           </h2>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+          <label className="flex items-center gap-2">
+            <span className="sr-only">
+              {t("marketplace.merchant.table.filterByStatus")}
+            </span>
+            <select
+              value={statusFilter}
+              onChange={(e) => handleStatusFilterChange(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 outline-none transition hover:bg-slate-50 focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
             >
-              {t("marketplace.merchant.table.filter")}
-            </button>
-            <button
-              type="button"
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
-            >
-              {t("marketplace.merchant.table.export")}
-            </button>
-          </div>
+              <option value="">{t("marketplace.filters.all")}</option>
+              {ORDER_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {t(`marketplace.orderStatuses.${status}`)}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <div className="mt-4 overflow-x-auto">
@@ -226,43 +251,43 @@ export function MerchantView() {
             })}
             {ordersFetching && !ordersLoading ? " …" : null}
           </p>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              disabled={page <= 1 || ordersLoading}
-              onClick={() => setPage((p) => p - 1)}
-              aria-label={t("marketplace.merchant.table.previousPage")}
-              className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" />
-            </button>
-            {totalPages > 0
-              ? Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    disabled={ordersLoading}
-                    onClick={() => setPage(p)}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                      p === page
-                        ? "bg-violet-600 text-white"
-                        : "text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))
-              : null}
-            <button
-              type="button"
-              disabled={page >= totalPages || totalPages === 0 || ordersLoading}
-              onClick={() => setPage((p) => p + 1)}
-              aria-label={t("marketplace.merchant.table.nextPage")}
-              className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" />
-            </button>
-          </div>
+          {totalPages > 1 ? (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={page <= 1 || ordersLoading}
+                onClick={() => setPage((p) => p - 1)}
+                aria-label={t("marketplace.merchant.table.previousPage")}
+                className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" />
+              </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  disabled={ordersLoading}
+                  onClick={() => setPage(p)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    p === page
+                      ? "bg-violet-600 text-white"
+                      : "text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={page >= totalPages || ordersLoading}
+                onClick={() => setPage((p) => p + 1)}
+                aria-label={t("marketplace.merchant.table.nextPage")}
+                className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" />
+              </button>
+            </div>
+          ) : null}
         </div>
       </section>
     </div>

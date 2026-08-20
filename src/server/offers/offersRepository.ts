@@ -178,29 +178,40 @@ export async function listMerchantBids(
 
 export async function listDriverBids(
   driverId: number,
-  options: { page: number; pageSize: number },
+  options: { status?: DbOfferStatus; page: number; pageSize: number },
 ): Promise<{ data: OfferRecord[]; meta: PaginationMeta }> {
   const pool = getDb().postgres.getPool();
   const { offset, limit } = paginationOffset(options.page, options.pageSize);
 
-  const countResult = await pool.query(
-    `SELECT COUNT(*)::int AS "Total" FROM "Offers" WHERE "DriverID" = $1`,
-    [driverId],
-  );
+  const countParams: unknown[] = [driverId];
+  let countSql = `SELECT COUNT(*)::int AS "Total" FROM "Offers" WHERE "DriverID" = $1`;
+  if (options.status) {
+    countParams.push(options.status);
+    countSql += ` AND "Status" = $2`;
+  }
+
+  const countResult = await pool.query(countSql, countParams);
   const total = Number(countResult.rows[0]?.Total ?? 0);
 
-  const listResult = await pool.query(
-    `
+  const listParams: unknown[] = [driverId];
+  let listSql = `
       SELECT ${offerSelect}, o."MerchantOfferedPrice"
       FROM "Offers" f
       INNER JOIN "Users" u ON u."UserID" = f."DriverID"
       INNER JOIN "Orders" o ON o."OrderID" = f."OrderID"
       WHERE f."DriverID" = $1
+    `;
+  if (options.status) {
+    listParams.push(options.status);
+    listSql += ` AND f."Status" = $${listParams.length}`;
+  }
+  listParams.push(offset, limit);
+  listSql += `
       ORDER BY f."CreatedDate" DESC
-      OFFSET $2 LIMIT $3
-    `,
-    [driverId, offset, limit],
-  );
+      OFFSET $${listParams.length - 1} LIMIT $${listParams.length}
+    `;
+
+  const listResult = await pool.query(listSql, listParams);
 
   return {
     data: listResult.rows.map((row) =>

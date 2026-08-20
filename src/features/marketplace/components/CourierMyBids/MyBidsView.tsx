@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useDriverBidDetailQuery,
@@ -17,30 +17,28 @@ import {
 } from "@/shared/icons";
 import { ROUTES } from "@/shared/constants/routes";
 
-type BidTab = "all" | "accepted" | "closed";
+const PAGE_SIZE = 3;
 
-const PAGE_SIZE = 9;
-
-function matchesTab(status: OfferStatus, tab: BidTab): boolean {
-  if (tab === "all") return true;
-  if (tab === "accepted") return status === "accepted";
-  return (
-    status === "closed" ||
-    status === "blocked" ||
-    status === "withdrawn"
-  );
-}
+const OFFER_STATUSES: OfferStatus[] = [
+  "pending",
+  "countered",
+  "accepted",
+  "blocked",
+  "withdrawn",
+  "closed",
+];
 
 export function MyBidsView() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<BidTab>("all");
   const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<OfferStatus | "">("");
   const [negotiateBid, setNegotiateBid] = useState<Offer | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const { data, isLoading, isFetching } = useDriverBidsQuery({
     page,
     pageSize: PAGE_SIZE,
+    ...(statusFilter ? { status: statusFilter } : {}),
   });
 
   const bids = data?.data ?? [];
@@ -49,13 +47,6 @@ export function MyBidsView() {
   const totalPages = meta?.totalPages ?? 0;
   const pageStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE;
   const pageEnd = Math.min(pageStart + bids.length, total);
-
-  const visibleBids = useMemo(
-    () => bids.filter((bid) => matchesTab(bid.status, tab)),
-    [bids, tab],
-  );
-
-  const tabs: BidTab[] = ["all", "accepted", "closed"];
 
   const { data: negotiateDetailRes } = useDriverBidDetailQuery(
     negotiateBid?.offerId ?? 0,
@@ -73,6 +64,11 @@ export function MyBidsView() {
       }
     : null;
 
+  function handleStatusFilterChange(value: string) {
+    setStatusFilter(value as OfferStatus | "");
+    setPage(1);
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -85,22 +81,23 @@ export function MyBidsView() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
-          {tabs.map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setTab(value)}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                tab === value
-                  ? "bg-violet-600 text-white"
-                  : "text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {t(`marketplace.courier.myBidsPage.tabs.${value}`)}
-            </button>
-          ))}
-        </div>
+        <label className="flex items-center gap-2">
+          <span className="sr-only">
+            {t("marketplace.courier.myBidsPage.filterByStatus")}
+          </span>
+          <select
+            value={statusFilter}
+            onChange={(e) => handleStatusFilterChange(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 outline-none transition hover:bg-slate-50 focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+          >
+            <option value="">{t("marketplace.filters.all")}</option>
+            {OFFER_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {t(`marketplace.courier.myBidsPage.statuses.${status}`)}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {successMessage ? (
@@ -115,7 +112,7 @@ export function MyBidsView() {
         </div>
       ) : (
         <section className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6 lg:grid-cols-3 lg:gap-6">
-          {visibleBids.map((bid) => (
+          {bids.map((bid) => (
             <MyBidCard
               key={bid.offerId}
               bid={bid}
@@ -123,7 +120,7 @@ export function MyBidsView() {
             />
           ))}
 
-          {!isLoading && visibleBids.length === 0 ? (
+          {!isLoading && bids.length === 0 ? (
             <div className="col-span-full rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-12 text-center text-sm text-slate-500">
               {t("marketplace.empty")}
             </div>
@@ -157,45 +154,45 @@ export function MyBidsView() {
           })}
           {isFetching && !isLoading ? " …" : null}
         </p>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            disabled={page <= 1 || isLoading}
-            onClick={() => setPage((current) => current - 1)}
-            aria-label={t("marketplace.merchant.table.previousPage")}
-            className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" />
-          </button>
-          {totalPages > 0
-            ? Array.from({ length: totalPages }, (_, index) => index + 1).map(
-                (pageNumber) => (
-                  <button
-                    key={pageNumber}
-                    type="button"
-                    disabled={isLoading}
-                    onClick={() => setPage(pageNumber)}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                      pageNumber === page
-                        ? "bg-violet-600 text-white"
-                        : "text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {pageNumber}
-                  </button>
-                ),
-              )
-            : null}
-          <button
-            type="button"
-            disabled={page >= totalPages || totalPages === 0 || isLoading}
-            onClick={() => setPage((current) => current + 1)}
-            aria-label={t("marketplace.merchant.table.nextPage")}
-            className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" />
-          </button>
-        </div>
+        {totalPages > 1 ? (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={page <= 1 || isLoading}
+              onClick={() => setPage((current) => current - 1)}
+              aria-label={t("marketplace.merchant.table.previousPage")}
+              className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeftIcon className="h-4 w-4 rtl:rotate-180" />
+            </button>
+            {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+              (pageNumber) => (
+                <button
+                  key={pageNumber}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => setPage(pageNumber)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    pageNumber === page
+                      ? "bg-violet-600 text-white"
+                      : "text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {pageNumber}
+                </button>
+              ),
+            )}
+            <button
+              type="button"
+              disabled={page >= totalPages || isLoading}
+              onClick={() => setPage((current) => current + 1)}
+              aria-label={t("marketplace.merchant.table.nextPage")}
+              className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRightIcon className="h-4 w-4 rtl:rotate-180" />
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <PlaceBidModal

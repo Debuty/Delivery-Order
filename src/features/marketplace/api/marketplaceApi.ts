@@ -5,6 +5,7 @@ import type {
   DriverBidDetail,
   DriverOrder,
   Offer,
+  OfferStatus,
   Order,
   MerchantOrderDetail,
   OrderStats,
@@ -16,7 +17,7 @@ import type { CreateOrderFormValues } from "@/features/marketplace/schemas";
 type ListParams = {
   page?: number;
   pageSize?: number;
-  status?: OrderStatus;
+  status?: OrderStatus | OfferStatus;
   orderId?: number;
 };
 
