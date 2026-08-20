@@ -15,6 +15,8 @@ export const createOrderFormSchema = z.object({
   estimatedDistance: z.number().positive().optional(),
   /** Duration in minutes */
   estimatedDuration: z.number().int().positive().optional(),
+  /** ISO datetime string for merchant requested pickup */
+  requestedPickupTime: z.string().datetime().optional(),
 });
 
 export type CreateOrderFormValues = z.infer<typeof createOrderFormSchema>;
@@ -41,6 +43,7 @@ export const postLoadFormSchema = z.object({
     .number({ message: "Estimated duration is required." })
     .positive("Estimated duration must be greater than 0."),
   specialInstructions: z.string().trim().max(500).optional(),
+  requestedPickupTime: z.string().trim().min(1).optional(),
 });
 
 export type PostLoadFormValues = z.infer<typeof postLoadFormSchema>;
@@ -50,6 +53,7 @@ export function toCreateOrderPayload(
   values: PostLoadFormValues,
 ): CreateOrderFormValues {
   const specialInstructions = values.specialInstructions?.trim();
+  const requestedPickupTime = values.requestedPickupTime?.trim();
 
   return {
     ...PLACEHOLDER_COORDINATES,
@@ -63,6 +67,9 @@ export function toCreateOrderPayload(
     estimatedDistance: values.estimatedDistance,
     // Form collects hours; API/DB store minutes.
     estimatedDuration: Math.round(values.estimatedDuration * 60),
+    requestedPickupTime: requestedPickupTime
+      ? new Date(requestedPickupTime).toISOString()
+      : undefined,
   };
 }
 
@@ -80,3 +87,11 @@ export const courierPlaceBidFormSchema = z.object({
 });
 
 export type CourierPlaceBidFormValues = z.infer<typeof courierPlaceBidFormSchema>;
+
+export const counterOfferFormSchema = z.object({
+  merchantCounterPrice: z
+    .number({ message: "Counter price is required." })
+    .positive("Counter price must be greater than 0."),
+});
+
+export type CounterOfferFormValues = z.infer<typeof counterOfferFormSchema>;

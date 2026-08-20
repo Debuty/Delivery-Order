@@ -2,13 +2,18 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useDriverOrdersQuery } from "@/features/marketplace/api/marketplaceApi";
+import {
+  useDriverOrdersQuery,
+  usePlaceBidMutation,
+} from "@/features/marketplace/api/marketplaceApi";
 import { AvailableOrderCard } from "@/features/marketplace/components/CourierMarketplace/AvailableOrderCard";
 import { PlaceBidModal } from "@/features/marketplace/components/CourierMarketplace/PlaceBidModal";
+import { AuthAlert } from "@/features/auth/components/AuthAlert";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "@/shared/icons";
+import { parseApiError } from "@/shared/utils/parseApiError";
 
 const PAGE_SIZE = 9;
 
@@ -16,11 +21,15 @@ export function AvailableOrdersView() {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+  const [acceptingOrderId, setAcceptingOrderId] = useState<number | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const { data, isLoading, isFetching } = useDriverOrdersQuery({
     page,
     pageSize: PAGE_SIZE,
   });
+  const [placeBid] = usePlaceBidMutation();
 
   const orders = data?.data ?? [];
   const meta = data?.meta;
@@ -32,6 +41,23 @@ export function AvailableOrdersView() {
   const selectedOrder =
     orders.find((order) => order.orderId === selectedOrderId) ?? null;
 
+  async function handleAcceptMerchantPrice(
+    orderId: number,
+    merchantOfferedPrice: number,
+  ) {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setAcceptingOrderId(orderId);
+    try {
+      await placeBid({ orderId, proposedPrice: merchantOfferedPrice }).unwrap();
+      setSuccessMessage(t("marketplace.courier.bidPlaced"));
+    } catch (error) {
+      setErrorMessage(parseApiError(error));
+    } finally {
+      setAcceptingOrderId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -42,6 +68,13 @@ export function AvailableOrdersView() {
           {t("marketplace.courier.marketplace.subtitle")}
         </p>
       </div>
+
+      {successMessage ? (
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {successMessage}
+        </p>
+      ) : null}
+      {errorMessage ? <AuthAlert message={errorMessage} /> : null}
 
       {isLoading ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-12 text-center text-sm text-slate-500">
@@ -58,6 +91,10 @@ export function AvailableOrdersView() {
               key={order.orderId}
               order={order}
               onPlaceBid={setSelectedOrderId}
+              onAcceptMerchantPrice={(orderId, price) =>
+                void handleAcceptMerchantPrice(orderId, price)
+              }
+              isAcceptingPrice={acceptingOrderId === order.orderId}
             />
           ))}
         </section>
@@ -117,6 +154,10 @@ export function AvailableOrdersView() {
         open={selectedOrder !== null}
         order={selectedOrder}
         onClose={() => setSelectedOrderId(null)}
+        onSuccess={() => {
+          setErrorMessage(null);
+          setSuccessMessage(t("marketplace.courier.bidPlaced"));
+        }}
       />
     </div>
   );

@@ -189,6 +189,14 @@ export function PostLoadForm({ onClose }: PostLoadFormProps) {
       </div>
 
       <FormField
+        label={t("marketplace.postLoad.fields.requestedPickupTime")}
+        type="datetime-local"
+        icon={<ClockIcon className="h-4 w-4" />}
+        error={errors.requestedPickupTime?.message}
+        {...register("requestedPickupTime")}
+      />
+
+      <FormField
         multiline
         label={t("marketplace.postLoad.fields.description")}
         rows={3}

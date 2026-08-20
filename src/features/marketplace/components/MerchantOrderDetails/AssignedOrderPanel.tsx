@@ -14,6 +14,9 @@ import {
 type AssignedOrderPanelProps = {
   order: Order;
   acceptedBid: Offer;
+  assignmentId: number | null;
+  canceling?: boolean;
+  onCancelAssignment?: () => void;
 };
 
 type ProgressStep = {
@@ -28,18 +31,24 @@ function buildProgressSteps(
   t: (key: string) => string,
 ): ProgressStep[] {
   const stage =
-    status === "completed"
-      ? 3
-      : status === "in_progress"
-        ? 2
-        : status === "accepted"
-          ? 1
-          : 0;
+    status === "delivered"
+      ? 4
+      : status === "in_transit"
+        ? 3
+        : status === "picked_up"
+          ? 2
+          : status === "assigned"
+            ? 1
+            : 0;
 
   const steps = [
     {
       key: "assigned",
       label: t("marketplace.merchant.orderDetails.progress.assigned"),
+    },
+    {
+      key: "pickedUp",
+      label: t("marketplace.merchant.orderDetails.progress.pickedUp"),
     },
     {
       key: "inTransit",
@@ -55,24 +64,26 @@ function buildProgressSteps(
     const stepNumber = index + 1;
     return {
       ...step,
-      done: stage > stepNumber || (status === "completed" && stepNumber === 3),
+      done: stage > stepNumber || (status === "delivered" && stepNumber === 4),
       active:
         stage === stepNumber &&
-        status !== "completed" &&
-        status !== "cancelled",
+        status !== "delivered" &&
+        status !== "early_canceled",
     };
   });
 }
 
 function statusHeadlineKey(status: OrderStatus): string {
   switch (status) {
-    case "accepted":
+    case "assigned":
       return "marketplace.merchant.orderDetails.assigned.waitingPickup";
-    case "in_progress":
+    case "picked_up":
+      return "marketplace.merchant.orderDetails.assigned.pickedUp";
+    case "in_transit":
       return "marketplace.merchant.orderDetails.assigned.inTransit";
-    case "completed":
+    case "delivered":
       return "marketplace.merchant.orderDetails.assigned.completed";
-    case "cancelled":
+    case "early_canceled":
       return "marketplace.merchant.orderDetails.assigned.cancelled";
     default:
       return "marketplace.merchant.orderDetails.assigned.waitingPickup";
@@ -82,6 +93,9 @@ function statusHeadlineKey(status: OrderStatus): string {
 export function AssignedOrderPanel({
   order,
   acceptedBid,
+  assignmentId,
+  canceling = false,
+  onCancelAssignment,
 }: AssignedOrderPanelProps) {
   const { t, i18n } = useTranslation();
   const steps = buildProgressSteps(order.status, t);
@@ -89,6 +103,12 @@ export function AssignedOrderPanel({
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(acceptedBid.createdAt));
+  const canCancelAssignment =
+    Boolean(assignmentId) &&
+    Boolean(onCancelAssignment) &&
+    (order.status === "assigned" ||
+      order.status === "picked_up" ||
+      order.status === "in_transit");
 
   return (
     <section className="space-y-4">
@@ -96,7 +116,19 @@ export function AssignedOrderPanel({
         <h2 className="text-lg font-semibold text-slate-900">
           {t("marketplace.merchant.orderDetails.assigned.title")}
         </h2>
-        <StatusBadge status={order.status} />
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={order.status} />
+          {canCancelAssignment ? (
+            <button
+              type="button"
+              disabled={canceling}
+              onClick={onCancelAssignment}
+              className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+            >
+              {t("marketplace.merchant.orderDetails.cancelAssignment")}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <article className="overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-sm">
@@ -161,7 +193,7 @@ export function AssignedOrderPanel({
           </div>
         </div>
 
-        {order.status === "cancelled" ? (
+        {order.status === "early_canceled" ? (
           <div className="mx-5 mb-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
             {t("marketplace.merchant.orderDetails.assigned.cancelledBody")}
           </div>
@@ -212,11 +244,17 @@ export function AssignedOrderPanel({
               ))}
             </ol>
 
-            {order.status === "accepted" ? (
+            {order.status === "assigned" ? (
               <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
                 {t(
                   "marketplace.merchant.orderDetails.assigned.waitingPickupHint",
                 )}
+              </p>
+            ) : null}
+
+            {order.status === "picked_up" ? (
+              <p className="mt-4 rounded-xl bg-violet-50 px-4 py-3 text-sm text-violet-800">
+                {t("marketplace.merchant.orderDetails.assigned.pickedUpHint")}
               </p>
             ) : null}
 

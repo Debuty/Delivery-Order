@@ -1,17 +1,32 @@
 export type DbOrderStatus =
   | "pending"
-  | "accepted"
-  | "in_progress"
-  | "completed"
-  | "cancelled";
+  | "assigned"
+  | "picked_up"
+  | "in_transit"
+  | "delivered"
+  | "early_canceled";
 
 export type DbAssignmentStatus =
   | "assigned"
   | "picked_up"
   | "in_transit"
-  | "delivered";
+  | "delivered"
+  | "merchant_cancel"
+  | "driver_cancel";
 
-export type DbOfferStatus = "pending" | "accepted" | "rejected";
+export type DbOfferStatus =
+  | "pending"
+  | "countered"
+  | "accepted"
+  | "blocked"
+  | "withdrawn"
+  | "closed";
+
+export type DbOfferLastActionBy = "driver" | "merchant";
+
+export type DbOfferCloseReason =
+  | "another_offer_accepted"
+  | "order_early_canceled";
 
 export type OrderRecord = {
   orderId: number;
@@ -28,17 +43,23 @@ export type OrderRecord = {
   specialInstructions: string | null;
   estimatedDistance: number | null;
   estimatedDuration: number | null;
+  requestedPickupTime: string | null;
   status: DbOrderStatus;
   bidCount: number;
   createdAt: string;
   updatedAt: string;
 };
 
+export type MerchantOrderDetail = {
+  order: OrderRecord;
+  assignmentId: number | null;
+};
+
 export type MerchantOrderStats = {
   total: number;
   pendingArrival: number;
   inTransit: number;
-  /** completed / (completed + cancelled), or 0 when none decided yet */
+  /** delivered / (delivered + early_canceled), or 0 when none decided yet */
   deliverySuccess: number;
 };
 
@@ -48,7 +69,10 @@ export type OfferRecord = {
   driverId: number;
   driverName: string;
   proposedPrice: number;
+  merchantCounterPrice: number | null;
   status: DbOfferStatus;
+  lastActionBy: DbOfferLastActionBy | null;
+  closeReason: DbOfferCloseReason | null;
   deliveryNotes: string | null;
   createdAt: string;
   merchantOfferedPrice?: number;
@@ -66,6 +90,7 @@ export type AssignmentRecord = {
   deliveryTime: string | null;
   currentLatitude: number | null;
   currentLongitude: number | null;
+  assignCount: number;
   createdAt: string;
 };
 

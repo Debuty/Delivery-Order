@@ -9,7 +9,6 @@ import {
 } from "@/features/marketplace/api/marketplaceApi";
 import { StatusBadge } from "@/features/marketplace/components/StatusBadge";
 import type { Order } from "@/features/marketplace/types";
-import { stashMerchantOrder } from "@/features/marketplace/utils/merchantOrderCache";
 import {
   ArrowRightIcon,
   ChevronLeftIcon,
@@ -125,7 +124,6 @@ export function MerchantView() {
         <td className="px-5 py-4 text-right rtl:text-left">
           <Link
             href={ROUTES.merchantOrder(String(order.orderId))}
-            onClick={() => stashMerchantOrder(order)}
             className="cursor-pointer text-sm font-semibold text-violet-600 transition hover:text-violet-800"
           >
             {t("marketplace.merchant.table.viewDetails")}

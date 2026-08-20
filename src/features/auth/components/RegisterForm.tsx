@@ -113,15 +113,19 @@ export function RegisterForm() {
   const submitting = isLoading || isSubmitting;
 
   return (
-    <section className="mx-auto w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-      <header className="mb-8 text-center">
+    <section className="mx-auto flex w-full max-w-lg max-h-[calc(100dvh-3rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+      <header className="mb-8 shrink-0 text-center">
         <h1 className="text-3xl font-bold tracking-tight text-slate-900">
           {t("auth.register.title")}
         </h1>
         <p className="mt-2 text-sm text-slate-500">{t("auth.register.subtitle")}</p>
       </header>
 
-      <form className="flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+      <form
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto"
+        onSubmit={onSubmit}
+        noValidate
+      >
         <div>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
             {t("auth.register.selectProfile")}

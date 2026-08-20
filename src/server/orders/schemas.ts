@@ -2,10 +2,29 @@ import { z } from "zod";
 
 export const orderStatusSchema = z.enum([
   "pending",
+  "assigned",
+  "picked_up",
+  "in_transit",
+  "delivered",
+  "early_canceled",
+]);
+
+export const assignmentStatusSchema = z.enum([
+  "assigned",
+  "picked_up",
+  "in_transit",
+  "delivered",
+  "merchant_cancel",
+  "driver_cancel",
+]);
+
+export const offerStatusSchema = z.enum([
+  "pending",
+  "countered",
   "accepted",
-  "in_progress",
-  "completed",
-  "cancelled",
+  "blocked",
+  "withdrawn",
+  "closed",
 ]);
 
 export const createOrderSchema = z.object({
@@ -20,11 +39,16 @@ export const createOrderSchema = z.object({
   specialInstructions: z.string().trim().max(500).optional(),
   estimatedDistance: z.coerce.number().positive().optional(),
   estimatedDuration: z.coerce.number().int().positive().optional(),
+  requestedPickupTime: z.coerce.date().optional(),
 });
 
 export const placeBidSchema = z.object({
   proposedPrice: z.coerce.number().positive(),
   deliveryNotes: z.string().trim().max(500).optional(),
+});
+
+export const counterOfferSchema = z.object({
+  merchantCounterPrice: z.coerce.number().positive(),
 });
 
 export const updateAssignmentStatusSchema = z.object({
@@ -33,6 +57,7 @@ export const updateAssignmentStatusSchema = z.object({
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type PlaceBidInput = z.infer<typeof placeBidSchema>;
+export type CounterOfferInput = z.infer<typeof counterOfferSchema>;
 export type UpdateAssignmentStatusInput = z.infer<
   typeof updateAssignmentStatusSchema
 >;

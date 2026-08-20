@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useDriverBidsQuery } from "@/features/marketplace/api/marketplaceApi";
+import {
+  useDriverBidDetailQuery,
+  useDriverBidsQuery,
+} from "@/features/marketplace/api/marketplaceApi";
 import { MyBidCard } from "@/features/marketplace/components/CourierMyBids/MyBidCard";
-import type { OfferStatus } from "@/features/marketplace/types";
+import { PlaceBidModal } from "@/features/marketplace/components/CourierMarketplace/PlaceBidModal";
+import type { Offer, OfferStatus } from "@/features/marketplace/types";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -13,20 +17,26 @@ import {
 } from "@/shared/icons";
 import { ROUTES } from "@/shared/constants/routes";
 
-type BidTab = "all" | "accepted" | "rejected";
+type BidTab = "all" | "accepted" | "closed";
 
 const PAGE_SIZE = 9;
 
 function matchesTab(status: OfferStatus, tab: BidTab): boolean {
   if (tab === "all") return true;
   if (tab === "accepted") return status === "accepted";
-  return status === "rejected";
+  return (
+    status === "closed" ||
+    status === "blocked" ||
+    status === "withdrawn"
+  );
 }
 
 export function MyBidsView() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<BidTab>("all");
   const [page, setPage] = useState(1);
+  const [negotiateBid, setNegotiateBid] = useState<Offer | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const { data, isLoading, isFetching } = useDriverBidsQuery({
     page,
@@ -45,11 +55,23 @@ export function MyBidsView() {
     [bids, tab],
   );
 
-  const tabs: BidTab[] = ["all", "accepted", "rejected"];
+  const tabs: BidTab[] = ["all", "accepted", "closed"];
 
-  function handleTabChange(nextTab: BidTab) {
-    setTab(nextTab);
-  }
+  const { data: negotiateDetailRes } = useDriverBidDetailQuery(
+    negotiateBid?.offerId ?? 0,
+    { skip: !negotiateBid },
+  );
+  const negotiateOrder = negotiateBid
+    ? {
+        orderId: negotiateBid.orderId,
+        merchantOfferedPrice: negotiateBid.merchantOfferedPrice ?? 0,
+        pickupAddress: negotiateDetailRes?.data.order.pickupAddress ?? null,
+        deliveryAddress: negotiateDetailRes?.data.order.deliveryAddress ?? null,
+        orderDescription:
+          negotiateDetailRes?.data.order.orderDescription ?? null,
+        offerStatus: negotiateBid.status,
+      }
+    : null;
 
   return (
     <div className="space-y-6">
@@ -68,7 +90,7 @@ export function MyBidsView() {
             <button
               key={value}
               type="button"
-              onClick={() => handleTabChange(value)}
+              onClick={() => setTab(value)}
               className={`cursor-pointer rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                 tab === value
                   ? "bg-violet-600 text-white"
@@ -81,6 +103,12 @@ export function MyBidsView() {
         </div>
       </div>
 
+      {successMessage ? (
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {successMessage}
+        </p>
+      ) : null}
+
       {isLoading ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-12 text-center text-sm text-slate-500">
           {t("marketplace.loading")}
@@ -88,7 +116,11 @@ export function MyBidsView() {
       ) : (
         <section className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6 lg:grid-cols-3 lg:gap-6">
           {visibleBids.map((bid) => (
-            <MyBidCard key={bid.offerId} bid={bid} />
+            <MyBidCard
+              key={bid.offerId}
+              bid={bid}
+              onNegotiate={() => setNegotiateBid(bid)}
+            />
           ))}
 
           {!isLoading && visibleBids.length === 0 ? (
@@ -165,6 +197,13 @@ export function MyBidsView() {
           </button>
         </div>
       </div>
+
+      <PlaceBidModal
+        open={negotiateBid !== null}
+        order={negotiateOrder}
+        onClose={() => setNegotiateBid(null)}
+        onSuccess={() => setSuccessMessage(t("marketplace.courier.bidPlaced"))}
+      />
     </div>
   );
 }

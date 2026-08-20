@@ -1,25 +1,61 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Offer } from "@/features/marketplace/types";
 import { UserIcon } from "@/shared/icons";
+import { formatEgp } from "@/shared/utils/helpers";
 
 type CarrierBidCardProps = {
   bid: Offer;
   accepted: boolean;
   disabled: boolean;
   accepting: boolean;
+  busy: boolean;
   onAccept: (offerId: number) => void;
+  onCounter: (offerId: number, merchantCounterPrice: number) => void;
+  onBlock: (offerId: number) => void;
 };
+
+function PriceCell({ label, amount }: { label: string; amount: number }) {
+  const { i18n } = useTranslation();
+
+  return (
+    <div className="min-w-[5.5rem] rounded-xl bg-slate-50 px-3 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+        {label}
+      </p>
+      <p className="mt-0.5 text-sm font-bold text-slate-900">
+        {formatEgp(amount, i18n.language)}
+      </p>
+    </div>
+  );
+}
 
 export function CarrierBidCard({
   bid,
   accepted,
   disabled,
   accepting,
+  busy,
   onAccept,
+  onCounter,
+  onBlock,
 }: CarrierBidCardProps) {
   const { t } = useTranslation();
+  const [counterOpen, setCounterOpen] = useState(false);
+  const [counterPrice, setCounterPrice] = useState(
+    String(bid.merchantCounterPrice ?? bid.merchantOfferedPrice ?? bid.proposedPrice),
+  );
+
+  const isOpen = bid.status === "pending" || bid.status === "countered";
+  const canCounter = bid.status === "pending";
+  const hasMerchantCounter = bid.merchantCounterPrice != null;
+  const merchantLatestPrice = hasMerchantCounter
+    ? bid.merchantCounterPrice!
+    : bid.merchantOfferedPrice;
+  const showOriginalPrice =
+    !hasMerchantCounter && bid.merchantOfferedPrice != null;
 
   return (
     <article
@@ -58,31 +94,94 @@ export function CarrierBidCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-end gap-5 sm:gap-8">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-              {t("marketplace.merchant.orderDetails.bidAmount")}
-            </p>
-            <p className="mt-0.5 text-sm font-bold text-slate-900">
-              ${bid.proposedPrice.toLocaleString()}
-            </p>
+        <div className="flex flex-col items-stretch gap-3 sm:items-end">
+          <div className="flex flex-wrap gap-2">
+            {showOriginalPrice ? (
+              <PriceCell
+                label={t("marketplace.merchant.orderDetails.originalListedPrice")}
+                amount={bid.merchantOfferedPrice!}
+              />
+            ) : merchantLatestPrice != null ? (
+              <PriceCell
+                label={t("marketplace.merchant.orderDetails.merchantLatestPrice")}
+                amount={merchantLatestPrice}
+              />
+            ) : null}
+            <PriceCell
+              label={t("marketplace.merchant.orderDetails.courierLatestPrice")}
+              amount={bid.proposedPrice}
+            />
           </div>
-          <button
-            type="button"
-            disabled={disabled || accepting}
-            onClick={() => onAccept(bid.offerId)}
-            className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-              accepted || bid.status === "accepted"
-                ? "bg-violet-600 text-white hover:bg-violet-700"
-                : "border border-violet-200 bg-white text-violet-700 hover:bg-violet-50"
-            }`}
-          >
-            {accepted || bid.status === "accepted"
-              ? t("marketplace.merchant.orderDetails.accepted")
-              : t("marketplace.merchant.orderDetails.acceptBid")}
-          </button>
+
+          {isOpen && !accepted ? (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={disabled || busy}
+                onClick={() => onAccept(bid.offerId)}
+                className="rounded-xl border border-violet-200 bg-white px-3 py-2 text-sm font-semibold text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {accepting
+                  ? t("marketplace.loading")
+                  : t("marketplace.merchant.orderDetails.acceptBid")}
+              </button>
+              <button
+                type="button"
+                disabled={disabled || busy || !canCounter}
+                onClick={() => setCounterOpen((open) => !open)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {t("marketplace.merchant.orderDetails.counterBid")}
+              </button>
+              <button
+                type="button"
+                disabled={disabled || busy}
+                onClick={() => onBlock(bid.offerId)}
+                className="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {t("marketplace.merchant.orderDetails.blockBid")}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="w-full rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white opacity-60 sm:w-auto"
+            >
+              {accepted || bid.status === "accepted"
+                ? t("marketplace.merchant.orderDetails.accepted")
+                : t(`marketplace.courier.myBidsPage.statuses.${bid.status}`)}
+            </button>
+          )}
         </div>
       </div>
+
+      {counterOpen && canCounter && !accepted ? (
+        <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-4">
+          <label className="min-w-[8rem] flex-1 text-xs font-medium text-slate-600">
+            {t("marketplace.merchant.orderDetails.counterPrice")}
+            <input
+              type="number"
+              min={1}
+              step="0.01"
+              value={counterPrice}
+              onChange={(e) => setCounterPrice(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy || !Number.isFinite(Number(counterPrice)) || Number(counterPrice) <= 0}
+            onClick={() => {
+              onCounter(bid.offerId, Number(counterPrice));
+              setCounterOpen(false);
+            }}
+            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            {t("marketplace.merchant.orderDetails.sendCounter")}
+          </button>
+        </div>
+      ) : null}
     </article>
   );
 }

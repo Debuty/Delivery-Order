@@ -6,6 +6,7 @@ import type {
   DriverOrder,
   Offer,
   Order,
+  MerchantOrderDetail,
   OrderStats,
   OrderStatus,
   Paginated,
@@ -44,13 +45,46 @@ export const marketplaceApi = createApi({
       providesTags: ["MerchantOrders"],
     }),
 
+    merchantOrderDetail: builder.query<
+      { data: MerchantOrderDetail },
+      number
+    >({
+      query: (orderId) => ({
+        url: `/merchant/orders/${orderId}`,
+        method: "get",
+      }),
+      providesTags: (_result, _err, orderId) => [
+        { type: "MerchantOrders", id: orderId },
+      ],
+    }),
+
     createMerchantOrder: builder.mutation<{ data: Order }, CreateOrderFormValues>({
       query: (body) => ({
         url: "/merchant/orders",
         method: "post",
         data: body,
       }),
-      invalidatesTags: ["MerchantStats", "MerchantOrders", "DriverOrders"],
+      invalidatesTags: [
+        "MerchantStats",
+        "MerchantOrders",
+        "MerchantBids",
+        "DriverOrders",
+        "DriverBids",
+      ],
+    }),
+
+    earlyCancelOrder: builder.mutation<{ data: Order }, { orderId: number }>({
+      query: ({ orderId }) => ({
+        url: `/merchant/orders/${orderId}/cancel`,
+        method: "post",
+      }),
+      invalidatesTags: [
+        "MerchantStats",
+        "MerchantOrders",
+        "MerchantBids",
+        "DriverOrders",
+        "DriverBids",
+      ],
     }),
 
     merchantBids: builder.query<Paginated<Offer>, ListParams | void>({
@@ -76,6 +110,46 @@ export const marketplaceApi = createApi({
         "MerchantBids",
         "DriverOrders",
         "DriverBids",
+      ],
+    }),
+
+    counterBid: builder.mutation<
+      { data: Offer },
+      { orderId: number; offerId: number; merchantCounterPrice: number }
+    >({
+      query: ({ orderId, offerId, merchantCounterPrice }) => ({
+        url: `/merchant/orders/${orderId}/bids/${offerId}/counter`,
+        method: "post",
+        data: { merchantCounterPrice },
+      }),
+      invalidatesTags: ["MerchantBids", "DriverBids"],
+    }),
+
+    blockBid: builder.mutation<
+      { data: Offer },
+      { orderId: number; offerId: number }
+    >({
+      query: ({ orderId, offerId }) => ({
+        url: `/merchant/orders/${orderId}/bids/${offerId}/block`,
+        method: "post",
+      }),
+      invalidatesTags: ["MerchantBids", "DriverBids", "DriverOrders"],
+    }),
+
+    cancelAssignmentAsMerchant: builder.mutation<
+      { data: { assignment: Assignment; orderId: number } },
+      { assignmentId: number }
+    >({
+      query: ({ assignmentId }) => ({
+        url: `/merchant/assignments/${assignmentId}/cancel`,
+        method: "post",
+      }),
+      invalidatesTags: [
+        "MerchantStats",
+        "MerchantOrders",
+        "MerchantBids",
+        "DriverBids",
+        "DriverOrders",
       ],
     }),
 
@@ -121,7 +195,15 @@ export const marketplaceApi = createApi({
         { type: "DriverBids", id: offerId },
       ],
     }),
-    
+
+    withdrawBid: builder.mutation<{ data: Offer }, { offerId: number }>({
+      query: ({ offerId }) => ({
+        url: `/driver/bids/${offerId}/withdraw`,
+        method: "post",
+      }),
+      invalidatesTags: ["DriverBids", "DriverOrders", "MerchantBids"],
+    }),
+
     updateAssignmentStatus: builder.mutation<
       { data: { assignment: Assignment; orderId: number } },
       { assignmentId: number; status: "picked_up" | "in_transit" | "delivered" }
@@ -138,18 +220,42 @@ export const marketplaceApi = createApi({
         "MerchantOrders",
       ],
     }),
+
+    cancelAssignmentAsDriver: builder.mutation<
+      { data: { assignment: Assignment; orderId: number } },
+      { assignmentId: number }
+    >({
+      query: ({ assignmentId }) => ({
+        url: `/driver/assignments/${assignmentId}/cancel`,
+        method: "post",
+      }),
+      invalidatesTags: [
+        "DriverBids",
+        "DriverOrders",
+        "MerchantStats",
+        "MerchantOrders",
+        "MerchantBids",
+      ],
+    }),
   }),
 });
 
 export const {
   useMerchantStatsQuery,
   useMerchantOrdersQuery,
+  useMerchantOrderDetailQuery,
   useCreateMerchantOrderMutation,
+  useEarlyCancelOrderMutation,
   useMerchantBidsQuery,
   useAcceptBidMutation,
+  useCounterBidMutation,
+  useBlockBidMutation,
+  useCancelAssignmentAsMerchantMutation,
   useDriverOrdersQuery,
   usePlaceBidMutation,
   useDriverBidsQuery,
   useDriverBidDetailQuery,
+  useWithdrawBidMutation,
   useUpdateAssignmentStatusMutation,
+  useCancelAssignmentAsDriverMutation,
 } = marketplaceApi;

@@ -2,18 +2,32 @@
 
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useTranslation } from "react-i18next";
-import { PlaceBidForm } from "@/features/marketplace/components/CourierMarketplace/PlaceBidForm";
-import type { DriverOrder } from "@/features/marketplace/types";
+import {
+  PlaceBidForm,
+  type PlaceBidTarget,
+} from "@/features/marketplace/components/CourierMarketplace/PlaceBidForm";
 import { CloseIcon } from "@/shared/icons";
 
 type PlaceBidModalProps = {
   open: boolean;
-  order: DriverOrder | null;
+  order: PlaceBidTarget | null;
   onClose: () => void;
+  onSuccess?: () => void;
 };
 
-export function PlaceBidModal({ open, order, onClose }: PlaceBidModalProps) {
+export function PlaceBidModal({
+  open,
+  order,
+  onClose,
+  onSuccess,
+}: PlaceBidModalProps) {
   const { t } = useTranslation();
+  const titleKey =
+    order?.offerStatus === "countered"
+      ? "marketplace.courier.placeBid.rebid"
+      : order?.offerStatus === "pending"
+        ? "marketplace.courier.placeBid.update"
+        : "marketplace.courier.placeBid.title";
 
   return (
     <Dialog open={open} onClose={onClose} className="relative z-50">
@@ -23,7 +37,7 @@ export function PlaceBidModal({ open, order, onClose }: PlaceBidModalProps) {
         <DialogPanel className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl sm:p-6">
           <div className="mb-5 flex items-start justify-between gap-4">
             <DialogTitle className="text-xl font-bold tracking-tight text-slate-900">
-              {t("marketplace.courier.placeBid.title")}
+              {t(titleKey)}
             </DialogTitle>
             <button
               type="button"
@@ -35,7 +49,13 @@ export function PlaceBidModal({ open, order, onClose }: PlaceBidModalProps) {
             </button>
           </div>
 
-          {order ? <PlaceBidForm order={order} onClose={onClose} /> : null}
+          {order ? (
+            <PlaceBidForm
+              order={order}
+              onClose={onClose}
+              onSuccess={onSuccess}
+            />
+          ) : null}
         </DialogPanel>
       </div>
     </Dialog>

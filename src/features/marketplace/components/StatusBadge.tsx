@@ -2,16 +2,20 @@ import type { AssignmentStatus, OfferStatus, OrderStatus } from "@/features/mark
 
 const orderColors: Record<OrderStatus, string> = {
   pending: "bg-amber-100 text-amber-800",
-  accepted: "bg-blue-100 text-blue-800",
-  in_progress: "bg-indigo-100 text-indigo-800",
-  completed: "bg-emerald-100 text-emerald-800",
-  cancelled: "bg-slate-100 text-slate-600",
+  assigned: "bg-blue-100 text-blue-800",
+  picked_up: "bg-violet-100 text-violet-800",
+  in_transit: "bg-indigo-100 text-indigo-800",
+  delivered: "bg-emerald-100 text-emerald-800",
+  early_canceled: "bg-slate-100 text-slate-600",
 };
 
 const offerColors: Record<OfferStatus, string> = {
   pending: "bg-amber-100 text-amber-800",
+  countered: "bg-orange-100 text-orange-800",
   accepted: "bg-emerald-100 text-emerald-800",
-  rejected: "bg-red-100 text-red-700",
+  blocked: "bg-red-100 text-red-700",
+  withdrawn: "bg-slate-100 text-slate-600",
+  closed: "bg-slate-100 text-slate-600",
 };
 
 const assignmentColors: Record<AssignmentStatus, string> = {
@@ -19,6 +23,8 @@ const assignmentColors: Record<AssignmentStatus, string> = {
   picked_up: "bg-violet-100 text-violet-800",
   in_transit: "bg-indigo-100 text-indigo-800",
   delivered: "bg-emerald-100 text-emerald-800",
+  merchant_cancel: "bg-red-100 text-red-700",
+  driver_cancel: "bg-red-100 text-red-700",
 };
 
 type StatusBadgeProps = {

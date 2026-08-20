@@ -1,5 +1,6 @@
 import "server-only";
 import { getDb } from "@/lib/db";
+import type { PoolClient } from "pg";
 import {
   buildPaginationMeta,
   paginationOffset,
@@ -10,18 +11,23 @@ import {
   insertOrderStatusHistory,
   updateOrderStatus,
 } from "@/server/orders/ordersRepository";
-import type { PlaceBidInput } from "@/server/orders/schemas";
+import type { CounterOfferInput, PlaceBidInput } from "@/server/orders/schemas";
 import type {
   AssignmentRecord,
   DbAssignmentStatus,
+  DbOfferCloseReason,
+  DbOfferLastActionBy,
   DbOfferStatus,
+  DbOrderStatus,
   DriverBidDetail,
   OfferRecord,
   OrderRecord,
 } from "@/server/orders/types";
 
 function toIso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+  return value instanceof Date
+    ? value.toISOString()
+    : new Date(value).toISOString();
 }
 
 function mapOfferRow(row: Record<string, unknown>): OfferRecord {
@@ -31,11 +37,23 @@ function mapOfferRow(row: Record<string, unknown>): OfferRecord {
     driverId: Number(row.DriverID),
     driverName: String(row.DriverName ?? ""),
     proposedPrice: Number(row.ProposedPrice),
+    merchantCounterPrice:
+      row.MerchantCounterPrice === null ||
+      row.MerchantCounterPrice === undefined
+        ? null
+        : Number(row.MerchantCounterPrice),
     status: String(row.Status) as DbOfferStatus,
+    lastActionBy: row.LastActionBy
+      ? (String(row.LastActionBy) as DbOfferLastActionBy)
+      : null,
+    closeReason: row.CloseReason
+      ? (String(row.CloseReason) as DbOfferCloseReason)
+      : null,
     deliveryNotes: row.DeliveryNotes ? String(row.DeliveryNotes) : null,
     createdAt: toIso(row.CreatedDate as Date | string),
     merchantOfferedPrice:
-      row.MerchantOfferedPrice !== undefined && row.MerchantOfferedPrice !== null
+      row.MerchantOfferedPrice !== undefined &&
+      row.MerchantOfferedPrice !== null
         ? Number(row.MerchantOfferedPrice)
         : undefined,
     orderStatus:
@@ -65,8 +83,38 @@ function mapAssignmentRow(row: Record<string, unknown>): AssignmentRecord {
       row.CurrentLongitude === null || row.CurrentLongitude === undefined
         ? null
         : Number(row.CurrentLongitude),
+    assignCount: Number(row.AssignCount ?? 1),
     createdAt: toIso(row.CreatedDate as Date | string),
   };
+}
+
+const offerSelect = `
+  f."OfferID", f."OrderID", f."DriverID", f."ProposedPrice", f."MerchantCounterPrice",
+  f."Status", f."LastActionBy", f."CloseReason", f."DeliveryNotes", f."CreatedDate",
+  u."FullName" AS "DriverName"
+`;
+
+export class OfferError extends Error {
+  constructor(
+    public readonly code:
+      | "NOT_FOUND"
+      | "INVALID_STATE"
+      | "CONFLICT"
+      | "FORBIDDEN",
+    message: string,
+  ) {
+    super(message);
+    this.name = "OfferError";
+  }
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code: string }).code === "23505"
+  );
 }
 
 export async function listMerchantBids(
@@ -81,10 +129,10 @@ export async function listMerchantBids(
       SELECT COUNT(*)::int AS "Total"
       FROM "Offers" f
       WHERE EXISTS (
-        SELECT 1
-        FROM "Orders" o
+        SELECT 1 FROM "Orders" o
         WHERE o."OrderID" = f."OrderID" AND o."MerchantID" = $1
       )
+      AND f."Status" IN ('pending', 'countered', 'accepted')
     `;
 
   if (options.orderId !== undefined) {
@@ -97,16 +145,14 @@ export async function listMerchantBids(
 
   const listParams: unknown[] = [merchantId];
   let listSql = `
-      SELECT
-        f."OfferID", f."OrderID", f."DriverID", f."ProposedPrice", f."Status", f."DeliveryNotes", f."CreatedDate",
-        u."FullName" AS "DriverName"
+      SELECT ${offerSelect}
       FROM "Offers" f
       INNER JOIN "Users" u ON u."UserID" = f."DriverID"
       WHERE EXISTS (
-        SELECT 1
-        FROM "Orders" o
+        SELECT 1 FROM "Orders" o
         WHERE o."OrderID" = f."OrderID" AND o."MerchantID" = $1
       )
+      AND f."Status" IN ('pending', 'countered', 'accepted')
     `;
 
   if (options.orderId !== undefined) {
@@ -145,10 +191,7 @@ export async function listDriverBids(
 
   const listResult = await pool.query(
     `
-      SELECT
-        f."OfferID", f."OrderID", f."DriverID", f."ProposedPrice", f."Status", f."DeliveryNotes", f."CreatedDate",
-        u."FullName" AS "DriverName",
-        o."MerchantOfferedPrice"
+      SELECT ${offerSelect}, o."MerchantOfferedPrice"
       FROM "Offers" f
       INNER JOIN "Users" u ON u."UserID" = f."DriverID"
       INNER JOIN "Orders" o ON o."OrderID" = f."OrderID"
@@ -174,9 +217,7 @@ export async function findOfferForMerchant(
   const pool = getDb().postgres.getPool();
   const result = await pool.query(
     `
-      SELECT
-        f."OfferID", f."OrderID", f."DriverID", f."ProposedPrice", f."Status", f."DeliveryNotes", f."CreatedDate",
-        u."FullName" AS "DriverName",
+      SELECT ${offerSelect},
         o."MerchantOfferedPrice", o."Status" AS "OrderStatus"
       FROM "Offers" f
       INNER JOIN "Orders" o ON o."OrderID" = f."OrderID"
@@ -197,9 +238,7 @@ export async function findOfferForDriver(
   const pool = getDb().postgres.getPool();
   const offerResult = await pool.query(
     `
-      SELECT
-        f."OfferID", f."OrderID", f."DriverID", f."ProposedPrice", f."Status", f."DeliveryNotes", f."CreatedDate",
-        u."FullName" AS "DriverName"
+      SELECT ${offerSelect}
       FROM "Offers" f
       INNER JOIN "Users" u ON u."UserID" = f."DriverID"
       WHERE f."OfferID" = $1 AND f."DriverID" = $2
@@ -216,7 +255,8 @@ export async function findOfferForDriver(
   const assignmentResult = await pool.query(
     `
       SELECT "AssignmentID", "OrderID", "OfferID", "DriverID", "AgreedPrice", "Status",
-             "PickupTime", "DeliveryTime", "CurrentLatitude", "CurrentLongitude", "CreatedDate"
+             "PickupTime", "DeliveryTime", "CurrentLatitude", "CurrentLongitude",
+             "AssignCount", "CreatedDate"
       FROM "OrderAssignments"
       WHERE "OfferID" = $1
     `,
@@ -240,19 +280,71 @@ export async function createOffer(
   input: PlaceBidInput,
 ): Promise<OfferRecord> {
   const order = await findOrderById(orderId);
-  if (!order) {
-    throw new OfferError("NOT_FOUND", "Order not found.");
-  }
+  if (!order) throw new OfferError("NOT_FOUND", "Order not found.");
   if (order.status !== "pending") {
     throw new OfferError("INVALID_STATE", "Only pending orders accept bids.");
   }
 
   const pool = getDb().postgres.getPool();
+
+  const existing = await pool.query<{
+    OfferID: number;
+    Status: string;
+  }>(
+    `
+      SELECT "OfferID", "Status" FROM "Offers"
+      WHERE "OrderID" = $1 AND "DriverID" = $2
+    `,
+    [orderId, driverId],
+  );
+
+  const existingRow = existing.rows[0];
+  if (existingRow) {
+    if (
+      existingRow.Status === "blocked" ||
+      existingRow.Status === "withdrawn"
+    ) {
+      throw new OfferError(
+        "CONFLICT",
+        "This negotiation channel is permanently closed.",
+      );
+    }
+    if (existingRow.Status === "accepted" || existingRow.Status === "closed") {
+      throw new OfferError("INVALID_STATE", "Cannot update this offer.");
+    }
+    if (
+      existingRow.Status !== "countered" &&
+      existingRow.Status !== "pending"
+    ) {
+      throw new OfferError("INVALID_STATE", "Cannot re-bid on this offer.");
+    }
+
+    await pool.query(
+      `
+        UPDATE "Offers"
+        SET "ProposedPrice" = $1,
+            "DeliveryNotes" = $2,
+            "Status" = 'pending',
+            "LastActionBy" = 'driver',
+            "CloseReason" = NULL,
+            "UpdatedDate" = NOW()
+        WHERE "OfferID" = $3
+      `,
+      [input.proposedPrice, input.deliveryNotes ?? null, existingRow.OfferID],
+    );
+
+    const detail = await findOfferForDriver(existingRow.OfferID, driverId);
+    if (!detail) throw new Error("Failed to load updated offer");
+    return detail;
+  }
+
   try {
     const result = await pool.query<{ OfferID: number }>(
       `
-        INSERT INTO "Offers" ("OrderID", "DriverID", "ProposedPrice", "DeliveryNotes", "Status")
-        VALUES ($1, $2, $3, $4, 'pending')
+        INSERT INTO "Offers" (
+          "OrderID", "DriverID", "ProposedPrice", "DeliveryNotes", "Status", "LastActionBy"
+        )
+        VALUES ($1, $2, $3, $4, 'pending', 'driver')
         RETURNING "OfferID"
       `,
       [orderId, driverId, input.proposedPrice, input.deliveryNotes ?? null],
@@ -264,36 +356,197 @@ export async function createOffer(
     return detail;
   } catch (err) {
     if (isUniqueViolation(err)) {
-      throw new OfferError("CONFLICT", "You already placed a bid on this order.");
+      throw new OfferError(
+        "CONFLICT",
+        "You already placed a bid on this order.",
+      );
     }
     throw err;
   }
 }
 
-export class OfferError extends Error {
-  constructor(
-    public readonly code: "NOT_FOUND" | "INVALID_STATE" | "CONFLICT",
-    message: string,
-  ) {
-    super(message);
-    this.name = "OfferError";
+export async function counterOffer(
+  merchantId: number,
+  offerId: number,
+  input: CounterOfferInput,
+): Promise<OfferRecord> {
+  const offer = await findOfferForMerchant(offerId, merchantId);
+  if (!offer) throw new OfferError("NOT_FOUND", "Bid not found.");
+  if (offer.orderStatus !== "pending") {
+    throw new OfferError("INVALID_STATE", "Order is not open for negotiation.");
   }
+  if (offer.status !== "pending") {
+    throw new OfferError(
+      "INVALID_STATE",
+      "Only pending bids can be countered.",
+    );
+  }
+
+  const pool = getDb().postgres.getPool();
+  await pool.query(
+    `
+      UPDATE "Offers"
+      SET "MerchantCounterPrice" = $1,
+          "Status" = 'countered',
+          "LastActionBy" = 'merchant',
+          "UpdatedDate" = NOW()
+      WHERE "OfferID" = $2
+    `,
+    [input.merchantCounterPrice, offerId],
+  );
+
+  const updated = await findOfferForMerchant(offerId, merchantId);
+  if (!updated) throw new Error("Failed to load countered offer");
+  return updated;
 }
 
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code: string }).code === "23505"
+export async function blockOffer(
+  merchantId: number,
+  offerId: number,
+): Promise<OfferRecord> {
+  const offer = await findOfferForMerchant(offerId, merchantId);
+  if (!offer) throw new OfferError("NOT_FOUND", "Bid not found.");
+  if (offer.orderStatus !== "pending") {
+    throw new OfferError("INVALID_STATE", "Order is not open for negotiation.");
+  }
+  if (offer.status !== "pending" && offer.status !== "countered") {
+    throw new OfferError("INVALID_STATE", "Only open bids can be blocked.");
+  }
+
+  const pool = getDb().postgres.getPool();
+  await pool.query(
+    `
+      UPDATE "Offers"
+      SET "Status" = 'blocked',
+          "LastActionBy" = 'merchant',
+          "UpdatedDate" = NOW()
+      WHERE "OfferID" = $1
+    `,
+    [offerId],
   );
+
+  const updated = await findOfferForMerchant(offerId, merchantId);
+  if (!updated) throw new Error("Failed to load blocked offer");
+  return updated;
+}
+
+export async function withdrawOffer(
+  driverId: number,
+  offerId: number,
+): Promise<OfferRecord> {
+  const detail = await findOfferForDriver(offerId, driverId);
+  if (!detail) throw new OfferError("NOT_FOUND", "Bid not found.");
+  if (detail.order.status !== "pending") {
+    throw new OfferError("INVALID_STATE", "Order is not open for negotiation.");
+  }
+  if (detail.status !== "pending" && detail.status !== "countered") {
+    throw new OfferError("INVALID_STATE", "Only open bids can be withdrawn.");
+  }
+
+  const pool = getDb().postgres.getPool();
+  await pool.query(
+    `
+      UPDATE "Offers"
+      SET "Status" = 'withdrawn',
+          "LastActionBy" = 'driver',
+          "UpdatedDate" = NOW()
+      WHERE "OfferID" = $1
+    `,
+    [offerId],
+  );
+
+  const updated = await findOfferForDriver(offerId, driverId);
+  if (!updated) throw new Error("Failed to load withdrawn offer");
+  return updated;
+}
+
+async function upsertAssignmentOnAccept(
+  client: PoolClient,
+  input: {
+    orderId: number;
+    offerId: number;
+    driverId: number;
+    agreedPrice: number;
+  },
+): Promise<AssignmentRecord> {
+  const existing = await client.query(
+    `
+      SELECT "AssignmentID", "OrderID", "OfferID", "DriverID", "AgreedPrice", "Status",
+             "PickupTime", "DeliveryTime", "CurrentLatitude", "CurrentLongitude",
+             "AssignCount", "CreatedDate"
+      FROM "OrderAssignments"
+      WHERE "OrderID" = $1
+    `,
+    [input.orderId],
+  );
+
+  const row = existing.rows[0] as Record<string, unknown> | undefined;
+  if (!row) {
+    const inserted = await client.query(
+      `
+        INSERT INTO "OrderAssignments" (
+          "OrderID", "OfferID", "DriverID", "AgreedPrice", "Status", "AssignCount"
+        )
+        VALUES ($1, $2, $3, $4, 'assigned', 1)
+        RETURNING "AssignmentID", "OrderID", "OfferID", "DriverID",
+                  "AgreedPrice", "Status", "PickupTime", "DeliveryTime",
+                  "CurrentLatitude", "CurrentLongitude", "AssignCount", "CreatedDate"
+      `,
+      [input.orderId, input.offerId, input.driverId, input.agreedPrice],
+    );
+    return mapAssignmentRow(inserted.rows[0] as Record<string, unknown>);
+  }
+
+  const current = mapAssignmentRow(row);
+  if (
+    current.status !== "merchant_cancel" &&
+    current.status !== "driver_cancel"
+  ) {
+    throw new OfferError(
+      "INVALID_STATE",
+      "Order already has an active assignment.",
+    );
+  }
+  if (current.driverId === input.driverId) {
+    throw new OfferError(
+      "INVALID_STATE",
+      "Cannot reassign to the same driver after cancel.",
+    );
+  }
+
+  const updated = await client.query(
+    `
+      UPDATE "OrderAssignments"
+      SET "OfferID" = $1,
+          "DriverID" = $2,
+          "AgreedPrice" = $3,
+          "Status" = 'assigned',
+          "AssignCount" = "AssignCount" + 1,
+          "PickupTime" = NULL,
+          "DeliveryTime" = NULL,
+          "CurrentLatitude" = NULL,
+          "CurrentLongitude" = NULL,
+          "UpdatedDate" = NOW()
+      WHERE "OrderID" = $4
+      RETURNING "AssignmentID", "OrderID", "OfferID", "DriverID",
+                "AgreedPrice", "Status", "PickupTime", "DeliveryTime",
+                "CurrentLatitude", "CurrentLongitude", "AssignCount", "CreatedDate"
+    `,
+    [input.offerId, input.driverId, input.agreedPrice, input.orderId],
+  );
+
+  return mapAssignmentRow(updated.rows[0] as Record<string, unknown>);
 }
 
 export async function acceptOffer(
   merchantId: number,
   orderId: number,
   offerId: number,
-): Promise<{ order: OrderRecord; assignment: AssignmentRecord; offer: OfferRecord }> {
+): Promise<{
+  order: OrderRecord;
+  assignment: AssignmentRecord;
+  offer: OfferRecord;
+}> {
   const assignment = await getDb().postgres.withTransaction(async (client) => {
     const orderResult = await client.query<{
       OrderID: number;
@@ -308,11 +561,15 @@ export async function acceptOffer(
     );
 
     const orderRow = orderResult.rows[0];
-    if (!orderRow) {
-      throw new OfferError("NOT_FOUND", "Order not found.");
+    if (!orderRow) throw new OfferError("NOT_FOUND", "Order not found.");
+    if (orderRow.Status === "early_canceled") {
+      throw new OfferError("INVALID_STATE", "Order was early-canceled.");
     }
     if (orderRow.Status !== "pending") {
-      throw new OfferError("INVALID_STATE", "Only pending orders can accept bids.");
+      throw new OfferError(
+        "INVALID_STATE",
+        "Only pending orders can accept bids.",
+      );
     }
 
     const offerResult = await client.query<{
@@ -320,10 +577,12 @@ export async function acceptOffer(
       OrderID: number;
       DriverID: number;
       ProposedPrice: string | number;
+      MerchantCounterPrice: string | number | null;
       Status: string;
     }>(
       `
-        SELECT "OfferID", "OrderID", "DriverID", "ProposedPrice", "Status"
+        SELECT "OfferID", "OrderID", "DriverID", "ProposedPrice",
+               "MerchantCounterPrice", "Status"
         FROM "Offers"
         WHERE "OfferID" = $1 AND "OrderID" = $2
       `,
@@ -331,56 +590,59 @@ export async function acceptOffer(
     );
 
     const offerRow = offerResult.rows[0];
-    if (!offerRow) {
-      throw new OfferError("NOT_FOUND", "Bid not found.");
+    if (!offerRow) throw new OfferError("NOT_FOUND", "Bid not found.");
+    if (offerRow.Status !== "pending" && offerRow.Status !== "countered") {
+      throw new OfferError("INVALID_STATE", "Only open bids can be accepted.");
     }
-    if (offerRow.Status !== "pending") {
-      throw new OfferError("INVALID_STATE", "Only pending bids can be accepted.");
-    }
+
+    const agreedPrice =
+      offerRow.Status === "countered" && offerRow.MerchantCounterPrice != null
+        ? Number(offerRow.MerchantCounterPrice)
+        : Number(offerRow.ProposedPrice);
 
     await client.query(
       `
-        UPDATE "Offers" SET "Status" = 'accepted', "UpdatedDate" = NOW()
+        UPDATE "Offers"
+        SET "Status" = 'accepted', "UpdatedDate" = NOW(), "LastActionBy" = 'merchant'
         WHERE "OfferID" = $1
       `,
       [offerId],
     );
+
     await client.query(
       `
-        UPDATE "Offers" SET "Status" = 'rejected', "UpdatedDate" = NOW()
-        WHERE "OrderID" = $1 AND "OfferID" <> $2 AND "Status" = 'pending'
+        UPDATE "Offers"
+        SET "Status" = 'closed',
+            "CloseReason" = 'another_offer_accepted',
+            "UpdatedDate" = NOW()
+        WHERE "OrderID" = $1
+          AND "OfferID" <> $2
+          AND "Status" IN ('pending', 'countered')
       `,
       [orderId, offerId],
     );
 
-    const assignmentInsert = await client.query(
-      `
-        INSERT INTO "OrderAssignments" ("OrderID", "OfferID", "DriverID", "AgreedPrice", "Status")
-        VALUES ($1, $2, $3, $4, 'assigned')
-        RETURNING "AssignmentID", "OrderID", "OfferID", "DriverID",
-                  "AgreedPrice", "Status", "PickupTime", "DeliveryTime",
-                  "CurrentLatitude", "CurrentLongitude", "CreatedDate"
-      `,
-      [orderId, offerId, offerRow.DriverID, offerRow.ProposedPrice],
-    );
+    const createdAssignment = await upsertAssignmentOnAccept(client, {
+      orderId,
+      offerId,
+      driverId: offerRow.DriverID,
+      agreedPrice,
+    });
 
-    await updateOrderStatus(client, orderId, "accepted");
+    await updateOrderStatus(client, orderId, "assigned");
     await insertOrderStatusHistory(client, {
       orderId,
       previousStatus: "pending",
-      newStatus: "accepted",
+      newStatus: "assigned",
       changedBy: merchantId,
       notes: `Bid ${offerId} accepted`,
     });
 
-    return mapAssignmentRow(
-      assignmentInsert.rows[0] as Record<string, unknown>,
-    );
+    return createdAssignment;
   });
 
   const order = await findOrderById(orderId);
   const offer = await findOfferForMerchant(offerId, merchantId);
-
   if (!order || !offer) throw new Error("Failed to load accepted bid result");
 
   return { order, assignment, offer };

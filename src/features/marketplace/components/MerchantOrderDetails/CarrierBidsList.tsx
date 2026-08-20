@@ -12,18 +12,24 @@ type CarrierBidsListProps = {
   bids: Offer[];
   isLoading: boolean;
   acceptedOfferId: number | null;
-  canAccept: boolean;
+  canNegotiate: boolean;
   acceptingOfferId: number | null;
+  busyOfferId: number | null;
   onAccept: (offerId: number) => void;
+  onCounter: (offerId: number, merchantCounterPrice: number) => void;
+  onBlock: (offerId: number) => void;
 };
 
 export function CarrierBidsList({
   bids,
   isLoading,
   acceptedOfferId,
-  canAccept,
+  canNegotiate,
   acceptingOfferId,
+  busyOfferId,
   onAccept,
+  onCounter,
+  onBlock,
 }: CarrierBidsListProps) {
   const { t } = useTranslation();
   const [sortMode, setSortMode] = useState<SortMode>("newest");
@@ -78,22 +84,25 @@ export function CarrierBidsList({
         </div>
       ) : (
         <div className="space-y-3">
-          {visibleBids.map((bid) => (
-            <CarrierBidCard
-              key={bid.offerId}
-              bid={bid}
-              accepted={
-                acceptedOfferId === bid.offerId || bid.status === "accepted"
-              }
-              disabled={
-                !canAccept ||
-                (acceptedOfferId !== null && acceptedOfferId !== bid.offerId) ||
-                bid.status !== "pending"
-              }
-              accepting={acceptingOfferId === bid.offerId}
-              onAccept={onAccept}
-            />
-          ))}
+          {visibleBids.map((bid) => {
+            const open =
+              bid.status === "pending" || bid.status === "countered";
+            return (
+              <CarrierBidCard
+                key={bid.offerId}
+                bid={bid}
+                accepted={
+                  acceptedOfferId === bid.offerId || bid.status === "accepted"
+                }
+                disabled={!canNegotiate || !open}
+                accepting={acceptingOfferId === bid.offerId}
+                busy={busyOfferId === bid.offerId}
+                onAccept={onAccept}
+                onCounter={onCounter}
+                onBlock={onBlock}
+              />
+            );
+          })}
         </div>
       )}
     </section>

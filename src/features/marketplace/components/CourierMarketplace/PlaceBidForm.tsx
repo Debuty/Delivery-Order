@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { usePlaceBidMutation } from "@/features/marketplace/api/marketplaceApi";
-import type { DriverOrder } from "@/features/marketplace/types";
+import type { OfferStatus } from "@/features/marketplace/types";
 import {
   courierPlaceBidFormSchema,
   type CourierPlaceBidFormValues,
@@ -13,9 +13,19 @@ import {
 import { CheckIcon } from "@/shared/icons";
 import { parseApiError } from "@/shared/utils/parseApiError";
 
+export type PlaceBidTarget = {
+  orderId: number;
+  merchantOfferedPrice: number;
+  pickupAddress: string | null;
+  deliveryAddress: string | null;
+  orderDescription: string | null;
+  offerStatus?: OfferStatus | null;
+};
+
 type PlaceBidFormProps = {
-  order: DriverOrder;
+  order: PlaceBidTarget;
   onClose: () => void;
+  onSuccess?: () => void;
 };
 
 function formatAddress(address: string | null) {
@@ -23,7 +33,7 @@ function formatAddress(address: string | null) {
   return trimmed ? trimmed : "—";
 }
 
-export function PlaceBidForm({ order, onClose }: PlaceBidFormProps) {
+export function PlaceBidForm({ order, onClose, onSuccess }: PlaceBidFormProps) {
   const { t } = useTranslation();
   const [apiError, setApiError] = useState<string | null>(null);
   const [placeBid, { isLoading }] = usePlaceBidMutation();
@@ -53,6 +63,7 @@ export function PlaceBidForm({ order, onClose }: PlaceBidFormProps) {
         proposedPrice: values.bidAmount,
         deliveryNotes: deliveryNotes ? deliveryNotes : undefined,
       }).unwrap();
+      onSuccess?.();
       onClose();
     } catch (error) {
       setApiError(parseApiError(error));
@@ -72,12 +83,17 @@ export function PlaceBidForm({ order, onClose }: PlaceBidFormProps) {
             to: formatAddress(order.deliveryAddress),
           })}
         </p>
-        <p className="mt-1 text-xs text-slate-600">
-          {order.orderDescription?.trim() ||
-            t("marketplace.courier.marketplace.noDescription")}
-          {" • "}$
-          {order.merchantOfferedPrice.toLocaleString()}
-        </p>
+        <div className="mt-2 min-w-0">
+          <div className="scrollbar-modern max-h-24 overflow-y-auto overflow-x-hidden rounded-lg bg-white/70 px-2.5 py-2">
+            <p className="break-words text-xs leading-relaxed text-slate-600">
+              {order.orderDescription?.trim() ||
+                t("marketplace.courier.marketplace.noDescription")}
+            </p>
+          </div>
+          <p className="mt-2 text-xs font-semibold text-slate-700">
+            ${order.merchantOfferedPrice.toLocaleString()}
+          </p>
+        </div>
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -129,7 +145,9 @@ export function PlaceBidForm({ order, onClose }: PlaceBidFormProps) {
         <textarea
           id="deliveryNotes"
           rows={3}
-          placeholder={t("marketplace.courier.placeBid.deliveryNotesPlaceholder")}
+          placeholder={t(
+            "marketplace.courier.placeBid.deliveryNotesPlaceholder",
+          )}
           className={`w-full resize-none rounded-xl border bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 ${
             errors.deliveryNotes
               ? "border-red-400 focus:border-red-500 focus:ring-red-100"
@@ -141,25 +159,6 @@ export function PlaceBidForm({ order, onClose }: PlaceBidFormProps) {
         {errors.deliveryNotes?.message ? (
           <p className="text-xs text-red-600">{errors.deliveryNotes.message}</p>
         ) : null}
-      </div>
-
-      {/* ETA temporarily disabled until delivery timing is supported by the API */}
-      <div className="flex flex-col gap-1.5 opacity-50">
-        <label
-          htmlFor="eta"
-          className="text-xs font-semibold uppercase tracking-wide text-slate-500"
-        >
-          {t("marketplace.courier.placeBid.eta")}
-        </label>
-        <input
-          id="eta"
-          type="datetime-local"
-          disabled
-          className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-400 outline-none"
-        />
-        <p className="text-xs text-slate-400">
-          {t("marketplace.courier.placeBid.etaDisabled")}
-        </p>
       </div>
 
       {apiError ? (
@@ -174,7 +173,11 @@ export function PlaceBidForm({ order, onClose }: PlaceBidFormProps) {
           disabled={submitting}
           className="w-full cursor-pointer rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {t("marketplace.courier.placeBid.submit")}
+          {order.offerStatus === "countered"
+            ? t("marketplace.courier.placeBid.rebid")
+            : order.offerStatus === "pending"
+              ? t("marketplace.courier.placeBid.update")
+              : t("marketplace.courier.placeBid.submit")}
         </button>
         <button
           type="button"
@@ -185,11 +188,6 @@ export function PlaceBidForm({ order, onClose }: PlaceBidFormProps) {
           {t("marketplace.courier.placeBid.cancel")}
         </button>
       </div>
-
-      <p className="inline-flex items-start gap-2 text-xs text-emerald-700">
-        <CheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        {t("marketplace.courier.placeBid.verifiedNote")}
-      </p>
     </form>
   );
 }

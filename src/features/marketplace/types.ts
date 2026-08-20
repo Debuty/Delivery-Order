@@ -1,17 +1,32 @@
 export type OrderStatus =
   | "pending"
-  | "accepted"
-  | "in_progress"
-  | "completed"
-  | "cancelled";
+  | "assigned"
+  | "picked_up"
+  | "in_transit"
+  | "delivered"
+  | "early_canceled";
 
 export type AssignmentStatus =
   | "assigned"
   | "picked_up"
   | "in_transit"
-  | "delivered";
+  | "delivered"
+  | "merchant_cancel"
+  | "driver_cancel";
 
-export type OfferStatus = "pending" | "accepted" | "rejected";
+export type OfferStatus =
+  | "pending"
+  | "countered"
+  | "accepted"
+  | "blocked"
+  | "withdrawn"
+  | "closed";
+
+export type OfferLastActionBy = "driver" | "merchant";
+
+export type OfferCloseReason =
+  | "another_offer_accepted"
+  | "order_early_canceled";
 
 export type PaginationMeta = {
   page: number;
@@ -35,13 +50,14 @@ export type Order = {
   specialInstructions: string | null;
   estimatedDistance: number | null;
   estimatedDuration: number | null;
+  requestedPickupTime: string | null;
   status: OrderStatus;
   bidCount: number;
   createdAt: string;
   updatedAt: string;
 };
 
-export type DriverOrder = Order & { hasMyBid: boolean };
+export type DriverOrder = Order;
 
 export type OrderStats = {
   total: number;
@@ -50,13 +66,21 @@ export type OrderStats = {
   deliverySuccess: number;
 };
 
+export type MerchantOrderDetail = {
+  order: Order;
+  assignmentId: number | null;
+};
+
 export type Offer = {
   offerId: number;
   orderId: number;
   driverId: number;
   driverName: string;
   proposedPrice: number;
+  merchantCounterPrice: number | null;
   status: OfferStatus;
+  lastActionBy: OfferLastActionBy | null;
+  closeReason: OfferCloseReason | null;
   deliveryNotes: string | null;
   createdAt: string;
   merchantOfferedPrice?: number;
@@ -74,6 +98,7 @@ export type Assignment = {
   deliveryTime: string | null;
   currentLatitude: number | null;
   currentLongitude: number | null;
+  assignCount: number;
   createdAt: string;
 };
 

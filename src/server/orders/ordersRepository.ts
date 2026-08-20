@@ -4,6 +4,7 @@ import type { DbQueryable } from "@/server/db/postgresPool";
 import type { CreateOrderInput } from "@/server/orders/schemas";
 import type {
   DbOrderStatus,
+  MerchantOrderDetail,
   MerchantOrderStats,
   OrderRecord,
 } from "@/server/orders/types";
@@ -13,8 +14,11 @@ import {
   type PaginationMeta,
 } from "@/server/http/pagination";
 
-function toIso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+function toIso(value: Date | string | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  return value instanceof Date
+    ? value.toISOString()
+    : new Date(value).toISOString();
 }
 
 function mapOrderRow(row: Record<string, unknown>): OrderRecord {
@@ -29,7 +33,9 @@ function mapOrderRow(row: Record<string, unknown>): OrderRecord {
     deliveryAddress: row.DeliveryAddress ? String(row.DeliveryAddress) : null,
     systemFairPrice: Number(row.SystemFairPrice),
     merchantOfferedPrice: Number(row.MerchantOfferedPrice),
-    orderDescription: row.OrderDescription ? String(row.OrderDescription) : null,
+    orderDescription: row.OrderDescription
+      ? String(row.OrderDescription)
+      : null,
     specialInstructions: row.SpecialInstructions
       ? String(row.SpecialInstructions)
       : null,
@@ -41,10 +47,15 @@ function mapOrderRow(row: Record<string, unknown>): OrderRecord {
       row.EstimatedDuration === null || row.EstimatedDuration === undefined
         ? null
         : Number(row.EstimatedDuration),
+    requestedPickupTime: toIso(
+      row.RequestedPickupTime as Date | string | null | undefined,
+    ),
     status: String(row.Status) as DbOrderStatus,
     bidCount: Number(row.BidCount ?? 0),
-    createdAt: toIso(row.CreatedDate as Date | string),
-    updatedAt: toIso(row.UpdatedDate as Date | string),
+    createdAt:
+      toIso(row.CreatedDate as Date | string) ?? new Date().toISOString(),
+    updatedAt:
+      toIso(row.UpdatedDate as Date | string) ?? new Date().toISOString(),
   };
 }
 
@@ -52,9 +63,20 @@ const orderSelect = `
   o."OrderID", o."MerchantID", o."PickupLatitude", o."PickupLongitude",
   o."DeliveryLatitude", o."DeliveryLongitude", o."PickupAddress", o."DeliveryAddress",
   o."SystemFairPrice", o."MerchantOfferedPrice", o."OrderDescription", o."SpecialInstructions",
-  o."EstimatedDistance", o."EstimatedDuration", o."Status", o."CreatedDate", o."UpdatedDate",
+  o."EstimatedDistance", o."EstimatedDuration", o."RequestedPickupTime",
+  o."Status", o."CreatedDate", o."UpdatedDate",
   (SELECT COUNT(*) FROM "Offers" f WHERE f."OrderID" = o."OrderID") AS "BidCount"
 `;
+
+export class OrderError extends Error {
+  constructor(
+    public readonly code: "NOT_FOUND" | "INVALID_STATE" | "FORBIDDEN",
+    message: string,
+  ) {
+    super(message);
+    this.name = "OrderError";
+  }
+}
 
 export async function getMerchantOrderStats(
   merchantId: number,
@@ -64,10 +86,10 @@ export async function getMerchantOrderStats(
     `
       SELECT
         COUNT(*)::int AS "Total",
-        COALESCE(SUM(CASE WHEN "Status" IN ('pending', 'accepted') THEN 1 ELSE 0 END), 0)::int AS "PendingArrival",
-        COALESCE(SUM(CASE WHEN "Status" = 'in_progress' THEN 1 ELSE 0 END), 0)::int AS "InTransit",
-        COALESCE(SUM(CASE WHEN "Status" = 'completed' THEN 1 ELSE 0 END), 0)::int AS "Completed",
-        COALESCE(SUM(CASE WHEN "Status" = 'cancelled' THEN 1 ELSE 0 END), 0)::int AS "Cancelled"
+        COALESCE(SUM(CASE WHEN "Status" IN ('pending', 'assigned') THEN 1 ELSE 0 END), 0)::int AS "PendingArrival",
+        COALESCE(SUM(CASE WHEN "Status" IN ('picked_up', 'in_transit') THEN 1 ELSE 0 END), 0)::int AS "InTransit",
+        COALESCE(SUM(CASE WHEN "Status" = 'delivered' THEN 1 ELSE 0 END), 0)::int AS "Delivered",
+        COALESCE(SUM(CASE WHEN "Status" = 'early_canceled' THEN 1 ELSE 0 END), 0)::int AS "EarlyCanceled"
       FROM "Orders"
       WHERE "MerchantID" = $1
     `,
@@ -78,15 +100,15 @@ export async function getMerchantOrderStats(
     Total: number;
     PendingArrival: number;
     InTransit: number;
-    Completed: number;
-    Cancelled: number;
+    Delivered: number;
+    EarlyCanceled: number;
   };
 
-  const completed = Number(row.Completed ?? 0);
-  const cancelled = Number(row.Cancelled ?? 0);
-  const decided = completed + cancelled;
+  const delivered = Number(row.Delivered ?? 0);
+  const earlyCanceled = Number(row.EarlyCanceled ?? 0);
+  const decided = delivered + earlyCanceled;
   const deliverySuccess =
-    decided === 0 ? 0 : Number(((completed / decided) * 100).toFixed(1));
+    decided === 0 ? 0 : Number(((delivered / decided) * 100).toFixed(1));
 
   return {
     total: Number(row.Total ?? 0),
@@ -152,9 +174,10 @@ export async function createOrder(
       INSERT INTO "Orders" (
         "MerchantID", "PickupLatitude", "PickupLongitude", "DeliveryLatitude", "DeliveryLongitude",
         "PickupAddress", "DeliveryAddress", "SystemFairPrice", "MerchantOfferedPrice",
-        "OrderDescription", "SpecialInstructions", "EstimatedDistance", "EstimatedDuration", "Status"
+        "OrderDescription", "SpecialInstructions", "EstimatedDistance", "EstimatedDuration",
+        "RequestedPickupTime", "Status"
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'pending')
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'pending')
       RETURNING "OrderID"
     `,
     [
@@ -171,6 +194,7 @@ export async function createOrder(
       input.specialInstructions ?? null,
       input.estimatedDistance ?? null,
       input.estimatedDuration ?? null,
+      input.requestedPickupTime ?? null,
     ],
   );
 
@@ -189,7 +213,9 @@ export async function createOrder(
   return order;
 }
 
-export async function findOrderById(orderId: number): Promise<OrderRecord | null> {
+export async function findOrderById(
+  orderId: number,
+): Promise<OrderRecord | null> {
   const pool = getDb().postgres.getPool();
   const result = await pool.query(
     `SELECT ${orderSelect} FROM "Orders" o WHERE o."OrderID" = $1`,
@@ -198,6 +224,40 @@ export async function findOrderById(orderId: number): Promise<OrderRecord | null
 
   const row = result.rows[0];
   return row ? mapOrderRow(row as Record<string, unknown>) : null;
+}
+
+export async function findMerchantOrderDetail(
+  orderId: number,
+  merchantId: number,
+): Promise<MerchantOrderDetail> {
+  const pool = getDb().postgres.getPool();
+  const result = await pool.query(
+    `
+      SELECT ${orderSelect},
+        CASE
+          WHEN o."Status" IN ('assigned', 'picked_up', 'in_transit', 'delivered')
+            AND a."Status" IN ('assigned', 'picked_up', 'in_transit', 'delivered')
+          THEN a."AssignmentID"
+          ELSE NULL
+        END AS "ActiveAssignmentID"
+      FROM "Orders" o
+      LEFT JOIN "OrderAssignments" a ON a."OrderID" = o."OrderID"
+      WHERE o."OrderID" = $1 AND o."MerchantID" = $2
+    `,
+    [orderId, merchantId],
+  );
+
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  if (!row) throw new OrderError("NOT_FOUND", "Order not found.");
+
+  const activeAssignmentId = row.ActiveAssignmentID;
+  return {
+    order: mapOrderRow(row),
+    assignmentId:
+      activeAssignmentId === null || activeAssignmentId === undefined
+        ? null
+        : Number(activeAssignmentId),
+  };
 }
 
 export async function findMerchantOrder(
@@ -221,42 +281,97 @@ export async function findMerchantOrder(
 export async function listPendingOrdersForDrivers(
   driverId: number,
   options: { page: number; pageSize: number },
-): Promise<{ data: (OrderRecord & { hasMyBid: boolean })[]; meta: PaginationMeta }> {
+): Promise<{ data: OrderRecord[]; meta: PaginationMeta }> {
   const pool = getDb().postgres.getPool();
   const { offset, limit } = paginationOffset(options.page, options.pageSize);
 
   const countResult = await pool.query(
-    `SELECT COUNT(*)::int AS "Total" FROM "Orders" WHERE "Status" = 'pending'`,
+    `
+      SELECT COUNT(*)::int AS "Total"
+      FROM "Orders" o
+      WHERE o."Status" = 'pending'
+        AND NOT EXISTS (
+          SELECT 1 FROM "Offers" f
+          WHERE f."OrderID" = o."OrderID" AND f."DriverID" = $1
+        )
+    `,
+    [driverId],
   );
   const total = Number(countResult.rows[0]?.Total ?? 0);
 
   const listResult = await pool.query(
     `
-      SELECT ${orderSelect},
-        EXISTS (
-          SELECT 1 FROM "Offers" f
-          WHERE f."OrderID" = o."OrderID" AND f."DriverID" = $1
-        ) AS "HasMyBid"
+      SELECT ${orderSelect}
       FROM "Orders" o
       WHERE o."Status" = 'pending'
+        AND NOT EXISTS (
+          SELECT 1 FROM "Offers" f
+          WHERE f."OrderID" = o."OrderID" AND f."DriverID" = $1
+        )
       ORDER BY o."CreatedDate" DESC
       OFFSET $2 LIMIT $3
     `,
     [driverId, offset, limit],
   );
 
-  const data = listResult.rows.map((row) => {
-    const order = mapOrderRow(row as Record<string, unknown>);
-    return {
-      ...order,
-      hasMyBid: Boolean((row as { HasMyBid: boolean }).HasMyBid),
-    };
-  });
-
   return {
-    data,
+    data: listResult.rows.map((row) =>
+      mapOrderRow(row as Record<string, unknown>),
+    ),
     meta: buildPaginationMeta(options.page, options.pageSize, total),
   };
+}
+
+export async function earlyCancelOrder(
+  merchantId: number,
+  orderId: number,
+): Promise<OrderRecord> {
+  await getDb().postgres.withTransaction(async (client) => {
+    const orderResult = await client.query<{
+      OrderID: number;
+      Status: string;
+      MerchantID: number;
+    }>(
+      `
+        SELECT "OrderID", "Status", "MerchantID" FROM "Orders"
+        WHERE "OrderID" = $1 AND "MerchantID" = $2
+      `,
+      [orderId, merchantId],
+    );
+
+    const orderRow = orderResult.rows[0];
+    if (!orderRow) throw new OrderError("NOT_FOUND", "Order not found.");
+    if (orderRow.Status !== "pending") {
+      throw new OrderError(
+        "INVALID_STATE",
+        "Only pending orders can be early-canceled.",
+      );
+    }
+
+    await client.query(
+      `
+        UPDATE "Offers"
+        SET "Status" = 'closed',
+            "CloseReason" = 'order_early_canceled',
+            "UpdatedDate" = NOW()
+        WHERE "OrderID" = $1 AND "Status" IN ('pending', 'countered')
+      `,
+      [orderId],
+    );
+
+    await updateOrderStatus(client, orderId, "early_canceled");
+    await insertOrderStatusHistory(client, {
+      orderId,
+      previousStatus: "pending",
+      newStatus: "early_canceled",
+      changedBy: merchantId,
+      notes: "Order early-canceled by merchant",
+    });
+  });
+
+  const order = await findOrderById(orderId);
+  if (!order) throw new Error("Failed to load canceled order");
+  return order;
 }
 
 export async function updateOrderStatus(

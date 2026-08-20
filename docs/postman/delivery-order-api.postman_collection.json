@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a1b2c3d4-delivery-order-api",
     "name": "Delivery Order API",
-    "description": "Backend API collection for the delivery marketplace (Next.js route handlers + Neon Postgres).\n\n## Prerequisites\n1. Create a Neon project and set `DATABASE_URL` in `.env.local`.\n2. Run `docs/database/delivery-marketplace-schema.postgres.sql` once in the Neon SQL Editor.\n3. Set `JWT_SECRET` and start the app: `npm run dev` (default `http://localhost:3000`).\n\n## Auth (cookies)\nLogin and register set an **httpOnly** cookie named `token`. Postman stores it automatically in the cookie jar for `{{baseUrl}}` — no Bearer header needed.\n\n**Important:** Only one session cookie is active at a time. Run requests in folder order: set up both users, then merchant flow, then driver flow (re-login when the collection says so).\n\n## Recommended test order\n1. **Setup** — Register Merchant → Register Driver\n2. **Merchant** — Login Merchant → Create Order → (switch) Login Driver → Place Bid → Login Merchant → List Bids → Accept Bid\n3. **Driver delivery** — Login Driver → Get Bid Detail → Assignment: picked_up → in_transit → delivered\n4. **Auth** — Me / Logout as needed",
+    "description": "Backend API collection for the delivery marketplace (Next.js route handlers + Neon Postgres).\n\n## Prerequisites\n1. Create a Neon project and set `DATABASE_URL` in `.env.local`.\n2. Ensure schema from `docs/database/delivery-marketplace-schema.postgres.sql` is applied.\n3. Set `JWT_SECRET` and start the app: `npm run dev`.\n\n## Status model\n- Orders: pending | assigned | picked_up | in_transit | delivered | early_canceled\n- Assignments: assigned | picked_up | in_transit | delivered | merchant_cancel | driver_cancel\n- Offers: pending | countered | accepted | blocked | withdrawn | closed\n\n## Auth (cookies)\nLogin and register set an **httpOnly** cookie named `token`.\n\n## Recommended test order\n1. Setup — Register Merchant → Register Driver\n2. Merchant — Login → Create Order → Driver Place Bid → Merchant Accept / Counter / Block\n3. Driver delivery — picked_up → in_transit → delivered\n4. Cancel paths — early-cancel order, assignment cancel, withdraw bid",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -185,7 +185,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pickupLatitude\": 30.0444,\n  \"pickupLongitude\": 31.2357,\n  \"deliveryLatitude\": 30.05,\n  \"deliveryLongitude\": 31.24,\n  \"pickupAddress\": \"Cairo pickup\",\n  \"deliveryAddress\": \"Cairo delivery\",\n  \"merchantOfferedPrice\": 100,\n  \"orderDescription\": \"Postman test order\",\n  \"specialInstructions\": \"Handle with care\"\n}"
+              "raw": "{\n  \"pickupLatitude\": 30.0444,\n  \"pickupLongitude\": 31.2357,\n  \"deliveryLatitude\": 30.05,\n  \"deliveryLongitude\": 31.24,\n  \"pickupAddress\": \"Cairo pickup\",\n  \"deliveryAddress\": \"Cairo delivery\",\n  \"merchantOfferedPrice\": 100,\n  \"orderDescription\": \"Postman test order\",\n  \"specialInstructions\": \"Handle with care\",\n  \"requestedPickupTime\": \"2026-08-20T10:00:00.000Z\"\n}"
             },
             "url": "{{baseUrl}}/api/merchant/orders"
           },
@@ -205,6 +205,13 @@
               }
             }
           ]
+        },
+        {
+          "name": "Get Order Details",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/merchant/orders/{{orderId}}"
+          }
         },
         {
           "name": "List Bids (all for merchant)",
@@ -261,9 +268,42 @@
               }
             }
           ]
+        },
+        {
+          "name": "Counter Bid",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"merchantCounterPrice\": 90\n}"
+            },
+            "url": "{{baseUrl}}/api/merchant/orders/{{orderId}}/bids/{{offerId}}/counter"
+          }
+        },
+        {
+          "name": "Block Bid",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/merchant/orders/{{orderId}}/bids/{{offerId}}/block"
+          }
+        },
+        {
+          "name": "Early Cancel Order",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/merchant/orders/{{orderId}}/cancel"
+          }
+        },
+        {
+          "name": "Cancel Assignment (Merchant)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/merchant/assignments/{{assignmentId}}/cancel"
+          }
         }
       ],
-      "description": "Run **Login Merchant** first. After the driver places a bid, run **Login Merchant** again before Accept Bid."
+      "description": "Run **Login Merchant** first. After the driver places a bid, run **Login Merchant** again before Accept / Counter / Block."
     },
     {
       "name": "4. Driver",
@@ -401,9 +441,23 @@
               }
             }
           ]
+        },
+        {
+          "name": "Withdraw Bid",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/driver/bids/{{offerId}}/withdraw"
+          }
+        },
+        {
+          "name": "Cancel Assignment (Driver)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/driver/assignments/{{assignmentId}}/cancel"
+          }
         }
       ],
-      "description": "Run **Login Driver** first. Place bid before merchant accepts."
+      "description": "Run **Login Driver** first. Place bid before merchant accepts. Re-bid works when offer status is countered."
     }
   ]
 }
