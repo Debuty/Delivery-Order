@@ -13,6 +13,7 @@ export { DistanceIcon } from "@/shared/icons/DistanceIcon";
 export { EllipsisVerticalIcon } from "@/shared/icons/EllipsisVerticalIcon";
 export { EmailIcon } from "@/shared/icons/EmailIcon";
 export { FilterIcon } from "@/shared/icons/FilterIcon";
+export { GlobeIcon } from "@/shared/icons/GlobeIcon";
 export { InfoIcon } from "@/shared/icons/InfoIcon";
 export { LocationIcon } from "@/shared/icons/LocationIcon";
 export { LockIcon } from "@/shared/icons/LockIcon";

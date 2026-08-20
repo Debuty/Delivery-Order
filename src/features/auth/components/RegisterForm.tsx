@@ -8,6 +8,7 @@ import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useRegisterMutation } from "@/features/auth/api/authApi";
 import { AuthAlert } from "@/features/auth/components/AuthAlert";
+import { LanguageToggleButton } from "@/features/auth/components/LanguageToggleButton";
 import type { UserType } from "@/features/auth/types";
 import { getPostAuthRoute } from "@/features/auth/utils/getPostAuthRoute";
 import { parseAuthError } from "@/features/auth/utils/parseAuthError";
@@ -113,7 +114,10 @@ export function RegisterForm() {
   const submitting = isLoading || isSubmitting;
 
   return (
-    <section className="mx-auto flex w-full max-w-lg max-h-[calc(100dvh-3rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <section className="relative mx-auto flex w-full max-w-lg max-h-[calc(100dvh-3rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+      <div className="absolute end-4 top-4 z-10">
+        <LanguageToggleButton />
+      </div>
       <header className="mb-8 shrink-0 text-center">
         <h1 className="text-3xl font-bold tracking-tight text-slate-900">
           {t("auth.register.title")}
