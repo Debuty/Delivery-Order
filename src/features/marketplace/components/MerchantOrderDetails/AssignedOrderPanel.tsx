@@ -99,10 +99,12 @@ export function AssignedOrderPanel({
 }: AssignedOrderPanelProps) {
   const { t, i18n } = useTranslation();
   const steps = buildProgressSteps(order.status, t);
+  
   const assignedAt = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(acceptedBid.createdAt));
+
   const canCancelAssignment =
     Boolean(assignmentId) &&
     Boolean(onCancelAssignment) &&

@@ -114,15 +114,17 @@ export function RegisterForm() {
   const submitting = isLoading || isSubmitting;
 
   return (
-    <section className="relative mx-auto flex w-full max-w-lg max-h-[calc(100dvh-3rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-      <div className="absolute end-4 top-4 z-10">
+    <section className="mx-auto flex w-full max-w-lg max-h-[calc(100dvh-3rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-8">
+      <div className="mb-3 flex shrink-0 justify-end sm:mb-4">
         <LanguageToggleButton />
       </div>
-      <header className="mb-8 shrink-0 text-center">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+      <header className="mb-6 shrink-0 text-center sm:mb-8">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
           {t("auth.register.title")}
         </h1>
-        <p className="mt-2 text-sm text-slate-500">{t("auth.register.subtitle")}</p>
+        <p className="mt-2 text-sm text-slate-500">
+          {t("auth.register.subtitle")}
+        </p>
       </header>
 
       <form
